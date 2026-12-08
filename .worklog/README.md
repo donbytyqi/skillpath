@@ -58,8 +58,8 @@ Decisions that shaped the solution, logged when they were made. Each decision ID
 - **Options considered:** hand-written goal templates with the LLM as garnish; LLM-first, where every operation is a prompt; the LLM proposes a structured plan once per goal and deterministic code validates, stores and runs it.
 - **Choice:** propose and validate. A proposal is normalized where that is harmless (whitespace, a "new" skill that already exists, a skill listed twice) and otherwise rejected whole. Invalid output is requested once more.
 - **Why:** templates would limit goals to what I wrote in advance; LLM-first makes progress and re-planning depend on a live call and loses consistency between calls. Validation cannot prove a plan is good, so every AI item stays visible, labelled and editable before it is accepted. Trade-off: the most code of the three.
-- **Agent's role:** the agent laid out the three approaches and recommended this one. Its first version dropped invalid items from a response; I pointed out that leaves an incomplete plan and asked for the normalize-or-reject split. I also ruled that the LLM may suggest that experience transfers but never changes a level.
-- **Commits:** `635aae2`
+- **Agent's role:** the agent laid out the three approaches and recommended this one. Its first version dropped invalid items from a response; I pointed out that leaves an incomplete plan and asked for the normalize-or-reject split. I also ruled that the LLM may suggest that experience transfers but never changes a level. After a live answer with an empty "done when" passed validation, the agent proposed rejecting that too and I agreed.
+- **Commits:** `635aae2`, `22a2ba0`
 - **Looking back:**
 
 ### D5. Progress is derived from the profile, with no "done" flag
@@ -108,6 +108,18 @@ Decisions that shaped the solution, logged when they were made. Each decision ID
 - **Why:** the SDK gives typed errors, timeouts and bounded retries I would otherwise re-implement. The classification lives in one function and is tested against a fake API server for each status. Trade-off: one more dependency, and a spend-limit 429 is treated as temporary although it is not.
 - **Agent's role:** I asked for transient and permanent failures to be told apart. The agent wrote the classifier, then found by running the app that the SDK reports missing credentials before any HTTP call, which its first version wrongly treated as temporary, and fixed it with a test. It skipped server-side refusal fallbacks, which need the SDK's beta endpoint. The first live calls then showed answers with an empty "done when" and its text spilled into another field. The agent traced it to the schema being sent with alphabetically sorted keys, fixed the field order and confirmed three clean live runs.
 - **Commits:** `22e8ee5`, `4dd8dff`
+- **Looking back:**
+
+### D9. Keep AI plans to the essentials through the prompt, not a "core or optional" flag
+
+- **When:** day 5
+- **Area:** agent feature
+- **Context:** the first live plan for "Go backend developer building REST services" had 12 skills, including Redis, AWS and microservices at Novice, and no Go testing or concurrency. I asked whether someone learning Go for REST APIs really needs those.
+- **Options considered:** leave it and rely on the user removing skills in review; add a core or optional flag to each requirement and show it in the UI; change the prompt.
+- **Choice:** prompt only. Ask for the skills without which the goal cannot be reached, drop the "5 to 12" range, prefer a specific new skill over a loosely related taxonomy entry, and set targets at the level needed to start the work.
+- **Why:** the padding came from my own prompt: the range anchored the model at its top, and "name a new skill only when nothing matches" pushed it towards entries like JSON and Linux. A flag would add a concept to the data model and the UI to work around a prompt problem. The same goal now returns 7 skills, including Go testing, concurrency and HTTP services. Trade-off: no automated check that plans stay lean; it rests on the prompt and on review.
+- **Agent's role:** I raised the question. The agent traced the padding to three lines of its own prompt, recommended against the flag, and verified the change with live calls before and after.
+- **Commits:**
 - **Looking back:**
 
 ## Anything else
