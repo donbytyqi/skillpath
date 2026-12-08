@@ -51,29 +51,38 @@ type AdviceRequest struct {
 }
 
 // Advisor proposes the requirements for a goal. Implementations wrap
-// ErrAdvisorTemporary or ErrAdvisorUnavailable in the errors they return.
+// ErrAdvisorTemporary, ErrAdvisorUnavailable or ErrInvalidProposal in the
+// errors they return.
 type Advisor interface {
 	Propose(ctx context.Context, req AdviceRequest) (Proposal, error)
 }
 
-// Suggest asks the advisor for a proposal and validates it. Output that fails
-// validation is requested once more, since a second answer often differs.
-// Errors from the advisor itself are returned as they are.
+// Suggest asks the advisor for a proposal and validates it. An answer that is
+// invalid, whether the advisor says so or validation does, is requested once
+// more, since a second answer often differs. Other errors are returned as
+// they are.
 func Suggest(ctx context.Context, a Advisor, req AdviceRequest) ([]Suggestion, error) {
 	const attempts = 2
 	var invalid error
 	for range attempts {
-		p, err := a.Propose(ctx, req)
-		if err != nil {
-			return nil, err
-		}
-		suggestions, err := ValidateProposal(p, req.Catalog)
+		suggestions, err := propose(ctx, a, req)
 		if err == nil {
 			return suggestions, nil
+		}
+		if !errors.Is(err, ErrInvalidProposal) {
+			return nil, err
 		}
 		invalid = err
 	}
 	return nil, invalid
+}
+
+func propose(ctx context.Context, a Advisor, req AdviceRequest) ([]Suggestion, error) {
+	p, err := a.Propose(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	return ValidateProposal(p, req.Catalog)
 }
 
 // ValidateProposal checks a proposal against the catalog. It returns the

@@ -16,6 +16,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/donbytyqi/skillpath/internal/advisor"
 	"github.com/donbytyqi/skillpath/internal/learning"
 	"github.com/donbytyqi/skillpath/internal/sqlite"
 	"github.com/donbytyqi/skillpath/internal/web"
@@ -57,7 +58,7 @@ func run(log *slog.Logger) error {
 		return err
 	}
 
-	server, err := web.NewServer(store, unconfiguredAdvisor{}, log)
+	server, err := web.NewServer(store, advisor.New(os.Getenv("SKILLPATH_MODEL")), log)
 	if err != nil {
 		return err
 	}
@@ -83,11 +84,4 @@ func run(log *slog.Logger) error {
 		return fmt.Errorf("shutting down: %w", err)
 	}
 	return nil
-}
-
-// unconfiguredAdvisor stands in until the Claude client is wired up.
-type unconfiguredAdvisor struct{}
-
-func (unconfiguredAdvisor) Propose(context.Context, learning.AdviceRequest) (learning.Proposal, error) {
-	return learning.Proposal{}, fmt.Errorf("%w: no advisor configured", learning.ErrAdvisorUnavailable)
 }

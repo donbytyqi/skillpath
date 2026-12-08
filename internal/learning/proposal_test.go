@@ -143,6 +143,7 @@ func TestSuggest(t *testing.T) {
 		{"valid first time", []Proposal{good}, []error{nil}, 1, nil},
 		{"invalid then valid", []Proposal{bad, good}, []error{nil, nil}, 2, nil},
 		{"invalid twice", []Proposal{bad, bad}, []error{nil, nil}, 2, ErrInvalidProposal},
+		{"advisor reports an unreadable answer, then a valid one", []Proposal{{}, good}, []error{ErrInvalidProposal, nil}, 2, nil},
 		{"temporary failure is not retried here", []Proposal{{}}, []error{ErrAdvisorTemporary}, 1, ErrAdvisorTemporary},
 		{"permanent failure is not retried", []Proposal{{}}, []error{ErrAdvisorUnavailable}, 1, ErrAdvisorUnavailable},
 	}

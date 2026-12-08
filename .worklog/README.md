@@ -94,7 +94,19 @@ Decisions that shaped the solution, logged when they were made. Each decision ID
 - **Options considered:** a CLI; Go templates with plain forms; Go templates plus htmx; a JSON API with a React or Vue front end.
 - **Choice:** Go templates and plain forms embedded in the binary, post-redirect-get, a CSS gap chart, and a dozen lines of plain JavaScript for the "asking the AI" state.
 - **Why:** everything stays in Go and in the standard library, and there is no doubt about the "one stack" rule. Every screen is a function of the database, so the unsaved draft is a row, not client state. Trade-off: full page reloads, and reordering uses up and down buttons instead of drag and drop.
-- **Agent's role:** the agent recommended a CLI-or-web choice be mine; I chose web. It then proposed templates over htmx or a SPA and I agreed. Handlers return errors to one adapter that maps them to status codes.
+- **Agent's role:** the agent's architecture allowed a CLI or a web UI; I chose the web UI. It then recommended plain templates over htmx or a SPA and I agreed.
+- **Commits:** `b0198f1`
+- **Looking back:**
+
+### D8. Official Anthropic Go SDK, with failures split into temporary and permanent
+
+- **When:** day 5
+- **Area:** architecture
+- **Context:** the agent feature is scored on how it behaves when an LLM call fails. My first spec retried every failed request, which is wrong for a missing key and wasteful for a bad request.
+- **Options considered:** a hand-written `net/http` client; the official SDK; a provider-neutral library; a local model. For failures: retry everything; never retry; classify first.
+- **Choice:** the official SDK with structured JSON output against a schema. One retry for connection errors, timeouts, rate limits and server errors (done by the SDK, capped at one). No retry for rejected or missing credentials, bad requests or a refusal. An unreadable or invalid answer is asked for once more. The UI offers "Try again" only when trying again can help, and always offers manual planning.
+- **Why:** the SDK gives typed errors, timeouts and bounded retries I would otherwise re-implement. The classification lives in one function and is tested against a fake API server for each status. Trade-off: one more dependency, and a spend-limit 429 is treated as temporary although it is not.
+- **Agent's role:** I asked for transient and permanent failures to be told apart. The agent wrote the classifier, then found by running the app that the SDK reports missing credentials before any HTTP call, which its first version wrongly treated as temporary, and fixed it with a test. It skipped server-side refusal fallbacks, which need the SDK's beta endpoint.
 - **Commits:**
 - **Looking back:**
 
