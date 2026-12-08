@@ -35,7 +35,7 @@ Decisions that shaped the solution, logged when they were made. Each decision ID
 - **Choice:** grouping only. `skills.json` stays unmodified and is validated on load (duplicate IDs and names, dangling parents, cycles).
 - **Why:** classifying all 60 edges showed about half are category membership (DevOps to Azure) and three are inverted (Android to Kotlin). A single parent also cannot say "Next.js needs React and Node". Building the path on it would be wrong for half the data. Trade-off: the taxonomy gives no ordering at all, so ordering has to come from the LLM or the user.
 - **Agent's role:** I raised the doubt and asked for an integrity check. The agent analysed the file and proposed a hand-curated prerequisite overlay seeded from 29 "plausible" edges. I rejected that: those 29 were its own judgment, not verified data.
-- **Commits:**
+- **Commits:** `f4f104d`
 - **Looking back:**
 
 ### D3. One shared catalog with normalized name matching, no alias table
@@ -47,6 +47,30 @@ Decisions that shaped the solution, logged when they were made. Each decision ID
 - **Choice:** the shared catalog with normalized matching. Each skill carries one of three origins: taxonomy, AI suggestion, user-added.
 - **Why:** no data to maintain and no fuzzy false positives. `+` and `#` survive normalization so C, C++ and C# stay distinct. Trade-off: a user can still insist on adding "Go" next to "Golang"; they are then separate skills.
 - **Agent's role:** the agent first proposed finer-grained provenance on every skill and edge. I asked for three labels and nothing more, and for no over-engineering of aliases.
+- **Commits:** `f4f104d`
+- **Looking back:**
+
+### D4. The LLM proposes a plan; Go validates it and owns all state
+
+- **When:** day 5
+- **Area:** architecture
+- **Context:** the dataset has no roles, no role-to-skill mapping and no ordering, yet the product must handle arbitrary roles, projects and stacks, and keep working when the LLM does not.
+- **Options considered:** hand-written goal templates with the LLM as garnish; LLM-first, where every operation is a prompt; the LLM proposes a structured plan once per goal and deterministic code validates, stores and runs it.
+- **Choice:** propose and validate. A proposal is normalized where that is harmless (whitespace, a "new" skill that already exists, a skill listed twice) and otherwise rejected whole. Invalid output is requested once more.
+- **Why:** templates would limit goals to what I wrote in advance; LLM-first makes progress and re-planning depend on a live call and loses consistency between calls. Validation cannot prove a plan is good, so every AI item stays visible, labelled and editable before it is accepted. Trade-off: the most code of the three.
+- **Agent's role:** the agent laid out the three approaches and recommended this one. Its first version dropped invalid items from a response; I pointed out that leaves an incomplete plan and asked for the normalize-or-reject split. I also ruled that the LLM may suggest that experience transfers but never changes a level.
+- **Commits:**
+- **Looking back:**
+
+### D5. Progress is derived from the profile, with no "done" flag
+
+- **When:** day 5
+- **Area:** data
+- **Context:** the first spec had a step marked done plus an optional profile update. That allows a step that is "done" while the skill gap still exists, and a Golang step finished at level 2 staying done when a new goal needs level 3.
+- **Options considered:** a stored done flag per step; a done flag reconciled against the profile; no flag, with "met" computed as profile level at or above target.
+- **Choice:** no flag. A plan stores what the goal requires; the gap, progress and next step are computed from current levels. "Mark as reached" raises the profile level to the target.
+- **Why:** one source of truth, so conflicting states cannot exist, and goal changes, profile edits and plan edits all re-derive correctly for free. Trade-off: the path cannot tell "learned through this plan" from "already knew it".
+- **Agent's role:** the agent's spec had the done flag. I raised both inconsistencies and proposed deriving the state; the agent reworked the spec around it.
 - **Commits:**
 - **Looking back:**
 
