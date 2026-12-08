@@ -104,7 +104,10 @@ func (s *Server) Routes() http.Handler {
 
 	mux.Handle("GET /users/{id}/path", s.forUser(s.showPath))
 	mux.Handle("POST /users/{id}/path/{skill}/reach", s.forUser(s.reachTarget))
-	return mux
+
+	// Forms are only accepted from the app's own pages, so another site open
+	// in the same browser cannot change data or spend AI requests.
+	return http.NewCrossOriginProtection().Handler(mux)
 }
 
 // errBadInput marks a request the user can fix. Its message is shown to them.
@@ -124,7 +127,7 @@ func (s *Server) handle(fn func(w http.ResponseWriter, r *http.Request) error) h
 		var bad errBadInput
 		switch {
 		case errors.As(err, &bad):
-			http.Error(w, bad.Error(), http.StatusBadRequest)
+			s.rejectInput(w, r, bad)
 		case errors.Is(err, learning.ErrNotFound):
 			http.NotFound(w, r)
 		case errors.Is(err, context.Canceled):
@@ -134,6 +137,18 @@ func (s *Server) handle(fn func(w http.ResponseWriter, r *http.Request) error) h
 			http.Error(w, "Something went wrong.", http.StatusInternalServerError)
 		}
 	})
+}
+
+// rejectInput sends the user back to the page they came from with the
+// message shown on it. Only the path of the Referer is used, so the redirect
+// cannot leave the site. Without a Referer the message is the response.
+func (s *Server) rejectInput(w http.ResponseWriter, r *http.Request, bad errBadInput) {
+	from, err := url.Parse(r.Referer())
+	if err != nil || from.Path == "" {
+		http.Error(w, bad.Error(), http.StatusBadRequest)
+		return
+	}
+	http.Redirect(w, r, from.Path+"?error="+url.QueryEscape(bad.Error()), http.StatusSeeOther)
 }
 
 // forUser is handle for routes under /users/{id}: it loads the user first.
@@ -170,6 +185,19 @@ func (s *Server) render(w http.ResponseWriter, status int, page string, data any
 	w.WriteHeader(status)
 	_, err := buf.WriteTo(w)
 	return err
+}
+
+// userBase is newBase for a user's page, noting whether a draft is waiting.
+func (s *Server) userBase(r *http.Request, u learning.User) (base, error) {
+	b := newBase(r, &u)
+	_, err := s.store.DraftPlan(r.Context(), u.ID)
+	switch {
+	case err == nil:
+		b.HasDraft = true
+	case !errors.Is(err, learning.ErrNotFound):
+		return base{}, err
+	}
+	return b, nil
 }
 
 func redirect(w http.ResponseWriter, r *http.Request, path string) error {

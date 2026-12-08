@@ -289,3 +289,34 @@ func TestSaveDraftReplacesADraftWithSuggestedSkills(t *testing.T) {
 		t.Error("Phoenix is no longer referred to but was left in the catalog")
 	}
 }
+
+func TestAcceptDraftPrunesSkillsOnlyTheOldPlanUsed(t *testing.T) {
+	ctx := context.Background()
+	s := openStore(t)
+	u := newUser(t, s)
+	goal := learning.Goal{Kind: learning.GoalStack, Text: "Elixir"}
+
+	old := []learning.Suggestion{{NewSkill: "Phoenix", Target: learning.Working}}
+	if err := s.SaveDraft(ctx, u.ID, goal, learning.SourceAI, old, learning.OriginAI); err != nil {
+		t.Fatalf("SaveDraft: %v", err)
+	}
+	if err := s.AcceptDraft(ctx, u.ID); err != nil {
+		t.Fatalf("AcceptDraft: %v", err)
+	}
+
+	replacement := []learning.Suggestion{{SkillID: golang, Target: learning.Working}}
+	if err := s.SaveDraft(ctx, u.ID, goal, learning.SourceManual, replacement, learning.OriginUser); err != nil {
+		t.Fatalf("SaveDraft: %v", err)
+	}
+	c, _ := s.Catalog(ctx)
+	if _, ok := c.Lookup("Phoenix"); !ok {
+		t.Fatal("Phoenix was pruned while the active plan still used it")
+	}
+	if err := s.AcceptDraft(ctx, u.ID); err != nil {
+		t.Fatalf("AcceptDraft: %v", err)
+	}
+	c, _ = s.Catalog(ctx)
+	if _, ok := c.Lookup("Phoenix"); ok {
+		t.Error("Phoenix was left in the catalog after the plan using it was replaced")
+	}
+}

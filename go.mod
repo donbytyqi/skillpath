@@ -1,6 +1,6 @@
 module github.com/donbytyqi/skillpath
 
-go 1.27.4
+go 1.26.0
 
 require (
 	github.com/anthropics/anthropic-sdk-go/v2 v2.19.0

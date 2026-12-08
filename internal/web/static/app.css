@@ -59,6 +59,9 @@ a { color: var(--accent); }
   padding: 0.5rem 0.9rem;
 }
 
+.notice.problem { background: var(--warn-soft); border-color: var(--warn); }
+.notice.pending { background: var(--ai-soft); border-color: var(--ai); }
+
 .cards { list-style: none; padding: 0; display: grid; gap: 0.5rem; }
 .cards a {
   display: block;

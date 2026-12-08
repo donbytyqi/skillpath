@@ -21,6 +21,8 @@
 </header>
 <main>
   {{with .Notice}}<p class="notice" role="status">{{.}}</p>{{end}}
+  {{with .Error}}<p class="notice problem" role="alert">{{.}}</p>{{end}}
+  {{if .HasDraft}}<p class="notice pending">You have a draft plan waiting. <a href="/users/{{.User.ID}}/draft">Review it</a></p>{{end}}
   {{template "content" .}}
 </main>
 </body>

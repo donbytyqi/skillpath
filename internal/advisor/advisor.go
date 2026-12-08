@@ -25,7 +25,7 @@ const (
 	// The SDK retries a failed attempt once, for connection errors, timeouts,
 	// rate limits and server errors. Nothing else is retried.
 	maxRetries     = 1
-	attemptTimeout = 90 * time.Second
+	attemptTimeout = 40 * time.Second
 )
 
 // Client proposes plans through the Anthropic API.

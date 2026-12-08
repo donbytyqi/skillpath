@@ -51,12 +51,16 @@ func (s *Server) showProfile(w http.ResponseWriter, r *http.Request, u learning.
 	if err != nil && !errors.Is(err, learning.ErrNotFound) {
 		return err
 	}
+	b, err := s.userBase(r, u)
+	if err != nil {
+		return err
+	}
 	return s.render(w, http.StatusOK, "profile", struct {
 		base
 		Profile []learning.ProfileSkill
 		Catalog []learning.Skill
 		Goal    learning.Goal
-	}{newBase(r, &u), profile, catalog.Skills(), plan.Goal})
+	}{b, profile, catalog.Skills(), plan.Goal})
 }
 
 func (s *Server) saveBackground(w http.ResponseWriter, r *http.Request, u learning.User) error {

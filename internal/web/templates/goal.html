@@ -6,7 +6,7 @@
 <section class="alert" role="alert">
   {{if .Retryable}}
   <h2>The AI didn't respond</h2>
-  <p>The request was tried twice.{{if $.HasPlan}} Your current plan is unchanged.{{end}} You can try again, or build the plan yourself.</p>
+  <p>The AI service didn't answer in time or returned an error, even after a retry.{{if $.HasPlan}} Your current plan is unchanged.{{end}} You can try again, or build the plan yourself.</p>
   {{else}}
   <h2>AI suggestions are unavailable</h2>
   <p>The AI service is not configured or rejected the request, so trying again won't help.{{if $.HasPlan}} Your current plan is unchanged.{{end}} You can still build the plan yourself.</p>

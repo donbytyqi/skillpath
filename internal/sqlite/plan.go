@@ -119,7 +119,8 @@ func (s *Store) SetDraftRequirements(ctx context.Context, userID int64, reqs []l
 }
 
 // AcceptDraft makes a user's draft their active plan, replacing the previous
-// one. It returns learning.ErrNotFound if the user has no draft.
+// one and removing AI-suggested skills that only the previous one used. It
+// returns learning.ErrNotFound if the user has no draft.
 func (s *Store) AcceptDraft(ctx context.Context, userID int64) error {
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		draftID, err := planID(ctx, tx, userID, statusDraft)
@@ -132,7 +133,7 @@ func (s *Store) AcceptDraft(ctx context.Context, userID int64) error {
 		if _, err := tx.ExecContext(ctx, `UPDATE plans SET status = ? WHERE id = ?`, statusActive, draftID); err != nil {
 			return fmt.Errorf("activating draft: %w", err)
 		}
-		return nil
+		return pruneSuggestedSkills(ctx, tx)
 	})
 }
 

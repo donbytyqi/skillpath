@@ -270,3 +270,72 @@ func TestBadInput(t *testing.T) {
 		})
 	}
 }
+
+func TestBadInputReturnsToTheFormWithTheMessage(t *testing.T) {
+	a := newApp(t)
+	page := a.url + fmt.Sprintf("/users/%d", a.user.ID)
+
+	req, err := http.NewRequest(http.MethodPost, page+"/skills", strings.NewReader(url.Values{"name": {"Golang"}, "level": {"7"}}.Encode()))
+	if err != nil {
+		t.Fatalf("building request: %v", err)
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Referer", page+"?notice=old")
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("POST: %v", err)
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+
+	if resp.StatusCode != http.StatusOK || resp.Request.URL.Path != fmt.Sprintf("/users/%d", a.user.ID) {
+		t.Fatalf("landed on %s with status %d, want the profile page", resp.Request.URL, resp.StatusCode)
+	}
+	if !strings.Contains(string(body), "Choose a level from Novice to Expert.") {
+		t.Error("the profile page does not show why the input was rejected")
+	}
+}
+
+func TestCrossSiteFormPostIsRejected(t *testing.T) {
+	a := newApp(t)
+
+	req, err := http.NewRequest(http.MethodPost, a.url+"/users", strings.NewReader(url.Values{"name": {"Mallory"}}.Encode()))
+	if err != nil {
+		t.Fatalf("building request: %v", err)
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Sec-Fetch-Site", "cross-site")
+	req.Header.Set("Origin", "https://elsewhere.example")
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("POST: %v", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusForbidden {
+		t.Errorf("status = %d, want 403", resp.StatusCode)
+	}
+	users, err := a.store.Users(context.Background())
+	if err != nil {
+		t.Fatalf("Users: %v", err)
+	}
+	if len(users) != 1 {
+		t.Errorf("a cross-site post created a profile: %d users", len(users))
+	}
+}
+
+func TestPendingDraftIsLinkedFromOtherPages(t *testing.T) {
+	a := newApp(t)
+	a.post("/goal", goalForm("manual"))
+
+	resp, err := http.Get(a.url + fmt.Sprintf("/users/%d", a.user.ID))
+	if err != nil {
+		t.Fatalf("GET: %v", err)
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	if !strings.Contains(string(body), "You have a draft plan waiting") {
+		t.Error("the profile page does not point to the waiting draft")
+	}
+}

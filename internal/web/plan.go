@@ -1,13 +1,19 @@
 package web
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
 	"slices"
+	"time"
 
 	"github.com/donbytyqi/skillpath/internal/learning"
 )
+
+// suggestTimeout bounds how long "Suggest a plan" may keep the user waiting,
+// retries included. A typical answer takes about 15 seconds.
+const suggestTimeout = 60 * time.Second
 
 // adviceFailure tells the goal page that asking the advisor did not work.
 type adviceFailure struct {
@@ -27,11 +33,12 @@ func (s *Server) showGoal(w http.ResponseWriter, r *http.Request, u learning.Use
 	if err != nil && !errors.Is(err, learning.ErrNotFound) {
 		return err
 	}
-	return s.render(w, http.StatusOK, "goal", goalPage{
-		base:    newBase(r, &u),
-		Goal:    plan.Goal,
-		HasPlan: err == nil,
-	})
+	hasPlan := err == nil
+	b, err := s.userBase(r, u)
+	if err != nil {
+		return err
+	}
+	return s.render(w, http.StatusOK, "goal", goalPage{base: b, Goal: plan.Goal, HasPlan: hasPlan})
 }
 
 func (s *Server) submitGoal(w http.ResponseWriter, r *http.Request, u learning.User) error {
@@ -68,7 +75,11 @@ func (s *Server) suggestPlan(w http.ResponseWriter, r *http.Request, u learning.
 		return err
 	}
 
-	suggestions, err := learning.Suggest(ctx, s.advisor, learning.AdviceRequest{
+	// The advisor gets its own deadline so a slow answer cannot hold the page
+	// for minutes. Store calls keep the request's context.
+	adviceCtx, cancel := context.WithTimeout(ctx, suggestTimeout)
+	defer cancel()
+	suggestions, err := learning.Suggest(adviceCtx, s.advisor, learning.AdviceRequest{
 		Goal:       goal,
 		Background: u.Background,
 		Profile:    profile,
@@ -79,11 +90,18 @@ func (s *Server) suggestPlan(w http.ResponseWriter, r *http.Request, u learning.
 			return ctx.Err()
 		}
 		s.log.WarnContext(ctx, "advisor request failed", "user", u.ID, "err", err)
-		_, hasPlanErr := s.store.ActivePlan(ctx, u.ID)
+		b, baseErr := s.userBase(r, u)
+		if baseErr != nil {
+			return baseErr
+		}
+		_, planErr := s.store.ActivePlan(ctx, u.ID)
+		if planErr != nil && !errors.Is(planErr, learning.ErrNotFound) {
+			return planErr
+		}
 		return s.render(w, http.StatusServiceUnavailable, "goal", goalPage{
-			base:    newBase(r, &u),
+			base:    b,
 			Goal:    goal,
-			HasPlan: hasPlanErr == nil,
+			HasPlan: planErr == nil,
 			Failure: &adviceFailure{Retryable: !errors.Is(err, learning.ErrAdvisorUnavailable)},
 		})
 	}
@@ -310,8 +328,12 @@ func (s *Server) showPath(w http.ResponseWriter, r *http.Request, u learning.Use
 	}
 
 	levels := levelsOf(profile)
+	b, err := s.userBase(r, u)
+	if err != nil {
+		return err
+	}
 	page := pathPage{
-		base:     newBase(r, &u),
+		base:     b,
 		Plan:     plan,
 		Rows:     requirementRows(plan.Requirements, catalog, levels),
 		Progress: learning.Summarize(learning.Assess(plan.Requirements, levels)),

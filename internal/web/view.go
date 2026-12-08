@@ -13,10 +13,14 @@ import (
 type base struct {
 	User   *learning.User
 	Notice string
+	Error  string
+	// HasDraft is set on a user's pages when a draft is waiting for review.
+	HasDraft bool
 }
 
 func newBase(r *http.Request, u *learning.User) base {
-	return base{User: u, Notice: r.URL.Query().Get("notice")}
+	q := r.URL.Query()
+	return base{User: u, Notice: q.Get("notice"), Error: q.Get("error")}
 }
 
 // requirementRow is one requirement as a page shows it.

@@ -8,7 +8,7 @@ Built for the Proxify hackathon challenge "Go beyond your stack" (brief in [CHAL
 
 ## Run it locally
 
-You need Go 1.27 or newer. An older Go downloads the right toolchain by itself.
+You need Go 1.26 or newer. An older Go downloads the right toolchain by itself.
 
 ```
 git clone https://github.com/donbytyqi/skillpath
@@ -58,7 +58,7 @@ Names are matched ignoring case, spacing and punctuation, so typing "golang" or 
 
 ## The LLM integration
 
-"Suggest a plan" makes one request to Claude through the Anthropic Go SDK ([internal/advisor](internal/advisor)). It sends the goal, your background, your skills with levels and the catalog as `id: name` lines, and asks for structured JSON matching a schema: an ordered list of requirements, each with a catalog skill ID or a new skill name, a target level, a reason, a "done when" outcome and an optional note on how your experience may help.
+"Suggest a plan" makes one request to Claude through the Anthropic Go SDK ([internal/advisor](internal/advisor)). This is the only time data leaves your machine: the goal, your background and your skills go to the Anthropic API. It sends the goal, your background, your skills with levels and the catalog as `id: name` lines, and asks for structured JSON matching a schema: an ordered list of requirements, each with a catalog skill ID or a new skill name, a target level, a reason, a "done when" outcome and an optional note on how your experience may help.
 
 The model proposes; Go decides.
 
@@ -71,7 +71,7 @@ The model proposes; Go decides.
 
 | Failure | Examples | What happens |
 |---|---|---|
-| Temporary | Connection error, timeout, rate limit, server error | Retried once automatically. Then a message with **Try again** and **Build it myself** |
+| Temporary | Connection error, timeout, rate limit, server error | Retried once automatically, within an overall limit of 60 seconds. Then a message with **Try again** and **Build it myself** |
 | Permanent | No API key, key rejected, no access to the model, bad request, refusal | Not retried. A message with **Build it myself** only |
 | Unusable answer | Not valid JSON, cut off, fails validation | Asked for once more, then treated as temporary |
 
@@ -102,6 +102,6 @@ CLAUDE.md            instructions for the coding agent
 
 ## Limits
 
-- No login: anyone who can reach the server can open any profile. It is meant to run locally.
+- No login: anyone who can reach the server can open any profile. It is meant to run locally. Form posts from other sites are rejected.
 - One active goal per profile.
 - AI plans are only as good as the model's judgment, which is why they are shown as a draft with reasons and are fully editable.
