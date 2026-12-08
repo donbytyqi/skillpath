@@ -62,7 +62,7 @@ Names are matched ignoring case, spacing and punctuation, so typing "golang" or 
 
 The model proposes; Go decides.
 
-- **Validation** ([internal/learning/proposal.go](internal/learning/proposal.go)). Harmless irregularities are normalized: stray whitespace, a "new" skill that already exists in the catalog, a skill listed twice. Anything else rejects the whole answer: an unknown skill ID, a level outside 1 to 4, an unnamed skill, an empty list or more than 25 items. A proposal is never partially dropped.
+- **Validation** ([internal/learning/proposal.go](internal/learning/proposal.go)). Harmless irregularities are normalized: stray whitespace, a "new" skill that already exists in the catalog, a skill listed twice. Anything else rejects the whole answer: an unknown skill ID, a level outside 1 to 4, an unnamed skill, a missing "done when", an empty list or more than 25 items. A proposal is never partially dropped.
 - **Review.** A valid proposal becomes a draft. You can accept it as it is, or first remove skills, add skills, change targets and reorder. Nothing changes until you accept.
 - **No silent changes.** The AI can note that your experience may help with a skill. It never changes a level in your profile.
 - **After acceptance** the plan is stored, and progress, the next step and plan comparison never call the LLM.

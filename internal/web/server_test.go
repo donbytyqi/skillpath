@@ -103,8 +103,8 @@ func TestSuggestedPlanIsADraftUntilAccepted(t *testing.T) {
 	a := newApp(t)
 	ctx := context.Background()
 	a.advisor.proposal = learning.Proposal{Suggestions: []learning.Suggestion{
-		{SkillID: golang, Target: learning.Working, Reason: "the core language"},
-		{NewSkill: "Go concurrency", Target: learning.Novice},
+		{SkillID: golang, Target: learning.Working, Reason: "the core language", DoneWhen: "ship a service"},
+		{NewSkill: "Go concurrency", Target: learning.Novice, DoneWhen: "write a worker pool"},
 	}}
 
 	status, body := a.post("/goal", goalForm("suggest"))

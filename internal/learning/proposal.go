@@ -92,7 +92,8 @@ func propose(ctx context.Context, a Advisor, req AdviceRequest) ([]Suggestion, e
 // Normalized: surrounding whitespace, a "new" skill whose name matches one in
 // the catalog, and a skill listed twice (first position, higher target).
 // Rejected: no suggestions or more than MaxSuggestions, an unknown skill ID,
-// a new skill without a name, a target that is not attainable.
+// a new skill without a name, a target that is not attainable, and a missing
+// "done when", which the progress check depends on.
 func ValidateProposal(p Proposal, c *Catalog) ([]Suggestion, error) {
 	if n := len(p.Suggestions); n == 0 || n > MaxSuggestions {
 		return nil, fmt.Errorf("%w: %d requirements, want 1 to %d", ErrInvalidProposal, n, MaxSuggestions)
@@ -129,6 +130,10 @@ func ValidateProposal(p Proposal, c *Catalog) ([]Suggestion, error) {
 			key = fmt.Sprintf("id:%d", s.SkillID)
 		} else {
 			key = "new:" + Normalize(s.NewSkill)
+		}
+
+		if s.DoneWhen == "" {
+			return nil, fmt.Errorf("%w: requirement %d does not say when it is done", ErrInvalidProposal, i+1)
 		}
 
 		if at, dup := seen[key]; dup {
