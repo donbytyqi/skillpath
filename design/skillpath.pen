@@ -216,17 +216,15 @@
                   "type": "frame",
                   "id": "X1s2Um",
                   "name": "Column",
-                  "width": 820,
-                  "layout": "vertical",
-                  "gap": 40,
+                  "gap": 56,
                   "children": [
                     {
                       "type": "frame",
                       "id": "sWwzB",
-                      "name": "Goal Header",
-                      "width": "fill_container",
+                      "name": "Goal Panel",
+                      "width": 360,
                       "layout": "vertical",
-                      "gap": 14,
+                      "gap": 20,
                       "children": [
                         {
                           "type": "frame",
@@ -246,11 +244,156 @@
                               "fontSize": 12,
                               "fontWeight": "600",
                               "letterSpacing": 1.2
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "s5ov8v",
+                          "name": "Goal Title",
+                          "fill": "$ink",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Machine Learning Engineer",
+                          "lineHeight": 1.15,
+                          "fontFamily": "Inter",
+                          "fontSize": 32,
+                          "fontWeight": "700",
+                          "letterSpacing": -0.6
+                        },
+                        {
+                          "type": "frame",
+                          "id": "atqy4",
+                          "name": "Planned For",
+                          "width": "fill_container",
+                          "fill": "$surface",
+                          "cornerRadius": 14,
+                          "stroke": "$line",
+                          "strokeWidth": 1,
+                          "layout": "vertical",
+                          "gap": 6,
+                          "padding": [
+                            14,
+                            16
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "NcnAQ",
+                              "name": "Planned For Label",
+                              "fill": "$muted",
+                              "content": "PLANNED FOR",
+                              "fontFamily": "Inter",
+                              "fontSize": 11,
+                              "fontWeight": "600",
+                              "letterSpacing": 1
+                            },
+                            {
+                              "type": "text",
+                              "id": "bKXDU",
+                              "name": "Planned For Text",
+                              "fill": "$ink",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Building and shipping ML models in production, not research.",
+                              "lineHeight": 1.45,
+                              "fontFamily": "Inter",
+                              "fontSize": 15,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "rLtGT",
+                          "name": "Progress",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 10,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "LNmEK",
+                              "name": "Progress Labels",
+                              "width": "fill_container",
+                              "justifyContent": "space_between",
+                              "alignItems": "end",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "tuAs6",
+                                  "name": "Progress Count",
+                                  "gap": 6,
+                                  "alignItems": "end",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "q9SQ9",
+                                      "name": "Progress Number",
+                                      "fill": "$ink",
+                                      "content": "2",
+                                      "lineHeight": 1,
+                                      "fontFamily": "Inter",
+                                      "fontSize": 32,
+                                      "fontWeight": "700",
+                                      "letterSpacing": -0.6
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "h5wAc",
+                                      "name": "Progress Of",
+                                      "fill": "$ink",
+                                      "content": "of 7 steps reached",
+                                      "fontFamily": "Inter",
+                                      "fontSize": 14,
+                                      "fontWeight": "500"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "H2fTQ4",
+                                  "name": "Milestone Count",
+                                  "fill": "$muted",
+                                  "content": "5 of 14 milestones",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 13,
+                                  "fontWeight": "normal"
+                                }
+                              ]
                             },
                             {
                               "type": "frame",
-                              "id": "MRgKu",
-                              "name": "Change Goal Button",
+                              "id": "u8xgf5",
+                              "name": "Progress Track",
+                              "width": "fill_container",
+                              "height": 10,
+                              "fill": "$line",
+                              "cornerRadius": 999,
+                              "children": [
+                                {
+                                  "type": "rectangle",
+                                  "cornerRadius": 999,
+                                  "id": "vC8y3",
+                                  "name": "Progress Fill",
+                                  "fill": "$done",
+                                  "width": 128,
+                                  "height": 10
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "a12rDP",
+                          "name": "Goal Actions",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "tbYtN",
+                              "name": "Edit roadmap button",
                               "fill": "$surface",
                               "cornerRadius": 999,
                               "stroke": "$line",
@@ -264,7 +407,7 @@
                               "children": [
                                 {
                                   "type": "icon",
-                                  "id": "PwGpV",
+                                  "id": "x2lem",
                                   "name": "pencil icon",
                                   "width": 14,
                                   "height": 14,
@@ -274,8 +417,45 @@
                                 },
                                 {
                                   "type": "text",
-                                  "id": "pOoHL",
-                                  "name": "Change Goal Label",
+                                  "id": "E7OmCg",
+                                  "name": "Edit roadmap label",
+                                  "fill": "$ink",
+                                  "content": "Edit roadmap",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 13,
+                                  "fontWeight": "500"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "UsYEa",
+                              "name": "Change goal button",
+                              "fill": "$surface",
+                              "cornerRadius": 999,
+                              "stroke": "$line",
+                              "strokeWidth": 1,
+                              "gap": 6,
+                              "padding": [
+                                8,
+                                14
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "YdATm",
+                                  "name": "flag icon",
+                                  "width": 14,
+                                  "height": 14,
+                                  "icon": "flag",
+                                  "library": "lucide",
+                                  "fill": "$ink"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "B95at",
+                                  "name": "Change goal label",
                                   "fill": "$ink",
                                   "content": "Change goal",
                                   "fontFamily": "Inter",
@@ -285,79 +465,6 @@
                               ]
                             }
                           ]
-                        },
-                        {
-                          "type": "text",
-                          "id": "s5ov8v",
-                          "name": "Goal Title",
-                          "fill": "$ink",
-                          "textGrowth": "fixed-width",
-                          "width": "fill_container",
-                          "content": "Machine Learning Engineer",
-                          "lineHeight": 1.1,
-                          "fontFamily": "Inter",
-                          "fontSize": 40,
-                          "fontWeight": "700",
-                          "letterSpacing": -1
-                        },
-                        {
-                          "type": "text",
-                          "id": "PSZzc",
-                          "name": "Interpretation",
-                          "fill": "$muted",
-                          "textGrowth": "fixed-width",
-                          "width": "fill_container",
-                          "content": "Planned for: building and shipping ML models in production, not research.",
-                          "lineHeight": 1.45,
-                          "fontFamily": "Inter",
-                          "fontSize": 16,
-                          "fontWeight": "normal"
-                        },
-                        {
-                          "type": "frame",
-                          "id": "j98viw",
-                          "name": "Progress",
-                          "width": "fill_container",
-                          "gap": 16,
-                          "padding": [
-                            10,
-                            0,
-                            0,
-                            0
-                          ],
-                          "alignItems": "center",
-                          "children": [
-                            {
-                              "type": "frame",
-                              "id": "Yz5tG",
-                              "name": "Progress Track",
-                              "width": "fill_container",
-                              "height": 10,
-                              "fill": "$line",
-                              "cornerRadius": 999,
-                              "children": [
-                                {
-                                  "type": "rectangle",
-                                  "cornerRadius": 999,
-                                  "id": "N2Zslp",
-                                  "name": "Progress Fill",
-                                  "fill": "$done",
-                                  "width": 210,
-                                  "height": 10
-                                }
-                              ]
-                            },
-                            {
-                              "type": "text",
-                              "id": "Y2p5G1",
-                              "name": "Progress Label",
-                              "fill": "$ink",
-                              "content": "2 of 7 steps reached",
-                              "fontFamily": "Inter",
-                              "fontSize": 14,
-                              "fontWeight": "600"
-                            }
-                          ]
                         }
                       ]
                     },
@@ -365,7 +472,7 @@
                       "type": "frame",
                       "id": "nWFtw",
                       "name": "Path",
-                      "width": "fill_container",
+                      "width": 760,
                       "layout": "vertical",
                       "children": [
                         {
@@ -2789,13 +2896,55 @@
                           "letterSpacing": -1
                         },
                         {
+                          "type": "frame",
+                          "id": "EgMwr",
+                          "name": "Planned For",
+                          "width": "fill_container",
+                          "fill": "$surface",
+                          "cornerRadius": 14,
+                          "stroke": "$line",
+                          "strokeWidth": 1,
+                          "layout": "vertical",
+                          "gap": 6,
+                          "padding": [
+                            14,
+                            16
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "nqcQl",
+                              "name": "Planned For Label",
+                              "fill": "$muted",
+                              "content": "PLANNED FOR",
+                              "fontFamily": "Inter",
+                              "fontSize": 11,
+                              "fontWeight": "600",
+                              "letterSpacing": 1
+                            },
+                            {
+                              "type": "text",
+                              "id": "Y6PMVB",
+                              "name": "Planned For Text",
+                              "fill": "$ink",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Building and shipping ML models in production, not research.",
+                              "lineHeight": 1.45,
+                              "fontFamily": "Inter",
+                              "fontSize": 15,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
                           "type": "text",
                           "id": "JGnpx",
                           "name": "Review Sub",
                           "fill": "$muted",
                           "textGrowth": "fixed-width",
                           "width": "fill_container",
-                          "content": "Planned for: building and shipping ML models in production, not research. Adjust anything, then accept.",
+                          "content": "Adjust anything, then accept.",
                           "lineHeight": 1.45,
                           "fontFamily": "Inter",
                           "fontSize": 16,

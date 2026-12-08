@@ -9,8 +9,8 @@
   <a class="button primary" href="/users/{{.User.ID}}/goal">Set a goal{{template "icon-arrow"}}</a>
 </div>
 {{else}}
+{{if .Complete}}
 <div class="column">
-  {{if .Complete}}
   <section class="hero">
     <span class="hero-badge">{{template "icon-award"}}</span>
     <p class="eyebrow">Goal reached</p>
@@ -22,24 +22,30 @@
     </dl>
     <a class="button" href="/users/{{.User.ID}}/goal">Set your next goal{{template "icon-arrow"}}</a>
   </section>
-  {{else}}
-  <header class="page-head">
-    <div class="head-row">
-      <p class="eyebrow">Your goal</p>
-      <span class="actions">
-        <form method="post" action="/users/{{.User.ID}}/draft/edit" class="inline"><button class="button small">{{template "icon-pencil"}}Edit roadmap</button></form>
-        <a class="button small" href="/users/{{.User.ID}}/goal">Change goal</a>
-      </span>
-    </div>
+  {{template "steps" .}}
+</div>
+{{else}}
+<div class="split">
+  <aside class="goal-panel">
+    <p class="eyebrow">Your goal</p>
     <h1>{{.Plan.Goal.Text}}</h1>
-    {{if .Plan.Interpretation}}<p class="lead">Planned for: {{.Plan.Interpretation}}.</p>{{end}}
+    {{template "planned-for" .Plan}}
     <div class="progress">
+      <p class="progress-count"><b>{{.Progress.Met}}</b> of {{.Progress.Total}} steps reached <span class="muted small">{{.Reached}} of {{.Milestones}} milestones</span></p>
       <span class="bar" role="img" aria-label="{{.Percent}} percent"><span style="width: {{.Percent}}%"></span></span>
-      <span><b>{{.Progress.Met}} of {{.Progress.Total}} steps reached</b> <span class="muted small">· {{.Reached}} of {{.Milestones}} milestones</span></span>
     </div>
-  </header>
-  {{end}}
+    <div class="actions">
+      <form method="post" action="/users/{{.User.ID}}/draft/edit" class="inline"><button class="button small">{{template "icon-pencil"}}Edit roadmap</button></form>
+      <a class="button small" href="/users/{{.User.ID}}/goal">{{template "icon-flag"}}Change goal</a>
+    </div>
+  </aside>
+  {{template "steps" .}}
+</div>
+{{end}}
+{{end}}
+{{end}}
 
+{{define "steps"}}
   <ol class="path">
     {{range .Rows}}
     <li class="step is-{{.State}}">
@@ -102,6 +108,4 @@
     </li>
     {{end}}
   </ol>
-</div>
-{{end}}
 {{end}}

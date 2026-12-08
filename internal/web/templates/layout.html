@@ -40,6 +40,9 @@
 {{range .}}<option value="{{.Name}}">{{end}}
 </datalist>{{end}}
 
+{{/* How the advisor read the goal, set apart from the text around it. */}}
+{{define "planned-for"}}{{if .Interpretation}}<div class="planned-for"><p class="label">Planned for</p><p>{{.Interpretation}}</p></div>{{end}}{{end}}
+
 {{/* The milestones of one requirement, each with its outcome and activities. */}}
 {{define "milestones"}}<ol class="preview">
 {{range .Steps}}

@@ -9,7 +9,8 @@
     <header class="page-head">
       <p class="eyebrow">{{if eq .Plan.Source "ai"}}Draft roadmap{{else}}Manual roadmap{{end}}</p>
       <h1>{{.Plan.Goal.Text}}</h1>
-      <p class="lead">{{if .Plan.Interpretation}}Planned for: {{.Plan.Interpretation}}. Adjust anything, then accept.{{else}}Add the skills you want to learn, set a target for each and put them in order.{{end}}</p>
+      {{template "planned-for" .Plan}}
+      <p class="lead">{{if eq .Plan.Source "ai"}}Adjust anything, then accept.{{else}}Add the skills you want to learn, set a target for each and put them in order.{{end}}</p>
     </header>
 
     <ol class="rows">

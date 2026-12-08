@@ -136,7 +136,7 @@ func TestSuggestedPlanIsADraftUntilAccepted(t *testing.T) {
 		t.Fatalf("status = %d, want 200", status)
 	}
 	// The review shows what will be learned and how, before anything is accepted.
-	for _, want := range []string{"Draft roadmap", "Planned for: backend services, not tooling", "the core language", "Go concurrency", "AI suggestion", "outcome for Working", "project for Novice"} {
+	for _, want := range []string{"Draft roadmap", "Planned for", "backend services, not tooling", "the core language", "Go concurrency", "AI suggestion", "outcome for Working", "project for Novice"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("draft page does not show %q", want)
 		}
@@ -351,7 +351,7 @@ func TestReachingAMilestoneRaisesTheProfileLevelOneStep(t *testing.T) {
 	if got := a.level(golang); got != learning.Novice {
 		t.Fatalf("Golang level = %v, want Novice after the first milestone", got)
 	}
-	if !strings.Contains(body, "0 of 2 steps") || !strings.Contains(body, "I've reached Working") {
+	if !strings.Contains(body, "<b>0</b> of 2 steps") || !strings.Contains(body, "I've reached Working") {
 		t.Error("the step is not shown as still open with Working next")
 	}
 	// Sending the same milestone twice changes nothing.
@@ -365,7 +365,7 @@ func TestReachingAMilestoneRaisesTheProfileLevelOneStep(t *testing.T) {
 		t.Fatalf("Golang level = %v after asking for more than the target, want Novice", got)
 	}
 	_, body = reach(golang, "2")
-	if !strings.Contains(body, "1 of 2 steps") {
+	if !strings.Contains(body, "<b>1</b> of 2 steps") {
 		t.Error("roadmap does not show 1 of 2 steps reached")
 	}
 
@@ -374,7 +374,7 @@ func TestReachingAMilestoneRaisesTheProfileLevelOneStep(t *testing.T) {
 	_, body = a.post("/draft", url.Values{
 		"action": {"accept"}, "skill": {fmt.Sprint(golang)}, fmt.Sprintf("target_%d", golang): {"3"},
 	})
-	if !strings.Contains(body, "0 of 2 steps") || !strings.Contains(body, "I've reached Proficient") {
+	if !strings.Contains(body, "<b>0</b> of 2 steps") || !strings.Contains(body, "I've reached Proficient") {
 		t.Error("raising the target did not reopen the step")
 	}
 
