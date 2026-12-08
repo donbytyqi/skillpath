@@ -104,6 +104,20 @@ func TestProposeDecodesTheAnswer(t *testing.T) {
 	}
 
 	sent := lastBody.Load().(string)
+	// The model fills fields in schema order: the outcome must come last.
+	order := []string{`"skill_id":`, `"new_skill":`, `"target_level":`, `"reason":`, `"transfer_note":`, `"done_when":`}
+	schema := sent[strings.Index(sent, `"output_config"`):]
+	last := -1
+	for _, field := range order {
+		at := strings.Index(schema, field)
+		if at < 0 {
+			t.Fatalf("schema sent to the API lacks %s", field)
+		}
+		if at < last {
+			t.Errorf("schema field %s is out of order", field)
+		}
+		last = at
+	}
 	for _, want := range []string{`"json_schema"`, `"model":"claude-opus-5-5"`, "Go backend developer", "52: Golang", "Swift (id 100000): level 4 Expert, 8 years"} {
 		if !strings.Contains(sent, want) {
 			t.Errorf("request does not contain %q", want)

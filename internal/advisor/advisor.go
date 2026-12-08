@@ -124,8 +124,8 @@ type wireRequirement struct {
 	NewSkill     *string `json:"new_skill"`
 	TargetLevel  int     `json:"target_level"`
 	Reason       string  `json:"reason"`
-	DoneWhen     string  `json:"done_when"`
 	TransferNote *string `json:"transfer_note"`
+	DoneWhen     string  `json:"done_when"`
 }
 
 func decodeProposal(text string) (learning.Proposal, error) {
@@ -157,7 +157,43 @@ func decodeProposal(text string) (learning.Proposal, error) {
 	return p, nil
 }
 
-func nullable(kind string) []string { return []string{kind, "null"} }
+// requirementSchema is kept as JSON text because field order matters and a Go
+// map is sent with its keys sorted. The model writes fields in schema order,
+// so the skill comes first and the outcome that depends on everything else
+// comes last. With the keys sorted, "done_when" came first and live answers
+// left it empty and spilled its text into the last field.
+const requirementSchema = `{
+	"type": "object",
+	"additionalProperties": false,
+	"required": ["skill_id", "new_skill", "target_level", "reason", "transfer_note", "done_when"],
+	"properties": {
+		"skill_id": {
+			"type": ["integer", "null"],
+			"description": "ID of a skill from the catalog. Null only when the skill is not in the catalog."
+		},
+		"new_skill": {
+			"type": ["string", "null"],
+			"description": "Name of a skill that is not in the catalog. Null when skill_id is set."
+		},
+		"target_level": {
+			"type": "integer",
+			"enum": [1, 2, 3, 4],
+			"description": "Level the goal needs: 1 Novice, 2 Working, 3 Proficient, 4 Expert."
+		},
+		"reason": {
+			"type": "string",
+			"description": "One sentence on why the goal needs this skill and why it sits at this point in the order."
+		},
+		"transfer_note": {
+			"type": ["string", "null"],
+			"description": "How the person's existing experience may help with this skill, or null."
+		},
+		"done_when": {
+			"type": "string",
+			"description": "A concrete, checkable outcome showing the target level was reached."
+		}
+	}
+}`
 
 var proposalSchema = map[string]any{
 	"type":                 "object",
@@ -167,38 +203,7 @@ var proposalSchema = map[string]any{
 		"requirements": map[string]any{
 			"type":        "array",
 			"description": "The skills the goal requires, in the order they should be learned.",
-			"items": map[string]any{
-				"type":                 "object",
-				"additionalProperties": false,
-				"required":             []string{"skill_id", "new_skill", "target_level", "reason", "done_when", "transfer_note"},
-				"properties": map[string]any{
-					"skill_id": map[string]any{
-						"type":        nullable("integer"),
-						"description": "ID of a skill from the catalog. Null only when the skill is not in the catalog.",
-					},
-					"new_skill": map[string]any{
-						"type":        nullable("string"),
-						"description": "Name of a skill that is not in the catalog. Null when skill_id is set.",
-					},
-					"target_level": map[string]any{
-						"type":        "integer",
-						"enum":        []int{1, 2, 3, 4},
-						"description": "Level the goal needs: 1 Novice, 2 Working, 3 Proficient, 4 Expert.",
-					},
-					"reason": map[string]any{
-						"type":        "string",
-						"description": "One sentence on why the goal needs this skill and why it sits at this point in the order.",
-					},
-					"done_when": map[string]any{
-						"type":        "string",
-						"description": "A concrete, checkable outcome showing the target level was reached.",
-					},
-					"transfer_note": map[string]any{
-						"type":        nullable("string"),
-						"description": "How the person's existing experience may help with this skill, or null.",
-					},
-				},
-			},
+			"items":       json.RawMessage(requirementSchema),
 		},
 	},
 }
