@@ -167,7 +167,7 @@ Decisions that shaped the solution, logged when they were made. Each decision ID
 - **Choice:** fix six things. Refuse non-loopback `Host` headers when bound to localhost, and warn at startup otherwise. Send a content security policy that forbids framing. Take SQLite's write lock at the start of a transaction. Escape the path of the bad-input redirect. Reject AI texts over 500 characters. Update the one indirect dependency with an advisory.
 - **Why:** each fix is a few lines and has a test. A probe had shown 12 of 40 parallel writes failing with `SQLITE_BUSY`, and a foreign `Host` listing profiles. Login, rate limits and per-profile catalogs would be new features for a single-user local tool, so they stay documented limits. Trade-off: notices are still passed in the query string, so a crafted link can show its own text in a notice.
 - **Agent's role:** the agent audited and classified the findings, separating what it had confirmed with a probe from what was theoretical. I reviewed the list and approved the recommended subset.
-- **Commits:**
+- **Commits:** `ffdecdb`
 - **Looking back:**
 
 ## Anything else
