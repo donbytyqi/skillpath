@@ -63,9 +63,15 @@ func run(log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	handler := server.Routes()
+	if web.LoopbackHost(*addr) {
+		handler = web.LocalOnly(handler)
+	} else {
+		log.Warn("listening beyond this machine: there is no login, so anyone who can reach it can use it", "addr", *addr)
+	}
 	httpServer := &http.Server{
 		Addr:              *addr,
-		Handler:           server.Routes(),
+		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 		// Requests end with the process, so an AI call in flight does not
 		// hold up shutdown.

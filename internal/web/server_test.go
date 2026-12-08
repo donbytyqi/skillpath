@@ -616,3 +616,65 @@ func TestManualOutcomeShowsOnTheCurrentStepAndFollowsTheTarget(t *testing.T) {
 		t.Error("raising the target of a met step lost its outcome")
 	}
 }
+
+func TestLocalOnlyRefusesAnotherSitesHost(t *testing.T) {
+	ok := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) })
+	tests := []struct {
+		host string
+		want int
+	}{
+		{"localhost:8080", http.StatusOK},
+		{"127.0.0.1:8080", http.StatusOK},
+		{"[::1]:8080", http.StatusOK},
+		{"localhost", http.StatusOK},
+		{"evil.example:8080", http.StatusForbidden},
+		{"localhost.evil.example:8080", http.StatusForbidden},
+		{"192.168.1.20:8080", http.StatusForbidden},
+		{"", http.StatusForbidden},
+	}
+	for _, tt := range tests {
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		req.Host = tt.host
+		rec := httptest.NewRecorder()
+		LocalOnly(ok).ServeHTTP(rec, req)
+		if rec.Code != tt.want {
+			t.Errorf("Host %q: status = %d, want %d", tt.host, rec.Code, tt.want)
+		}
+	}
+}
+
+func TestPagesCannotBeFramedByOtherSites(t *testing.T) {
+	a := newApp(t)
+	resp, err := http.Get(a.url + "/")
+	if err != nil {
+		t.Fatalf("GET: %v", err)
+	}
+	defer resp.Body.Close()
+	if csp := resp.Header.Get("Content-Security-Policy"); !strings.Contains(csp, "frame-ancestors 'none'") {
+		t.Errorf("Content-Security-Policy = %q, want it to forbid framing", csp)
+	}
+	if got := resp.Header.Get("X-Content-Type-Options"); got != "nosniff" {
+		t.Errorf("X-Content-Type-Options = %q, want nosniff", got)
+	}
+}
+
+func TestBadInputRedirectKeepsControlCharactersEscaped(t *testing.T) {
+	a := newApp(t)
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+
+	req, err := http.NewRequest(http.MethodPost, a.url+fmt.Sprintf("/users/%d/skills", a.user.ID), strings.NewReader("name=Golang&level=7"))
+	if err != nil {
+		t.Fatalf("building request: %v", err)
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	// Browsers drop a raw tab, which would leave "//evil.example".
+	req.Header.Set("Referer", a.url+"/%09/evil.example/x")
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatalf("POST: %v", err)
+	}
+	resp.Body.Close()
+	if loc := resp.Header.Get("Location"); strings.ContainsAny(loc, "\t\n\r") || !strings.HasPrefix(loc, "/%09/") {
+		t.Errorf("Location = %q, want the tab kept escaped", loc)
+	}
+}

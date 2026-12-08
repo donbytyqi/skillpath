@@ -121,6 +121,7 @@ func TestValidateProposalRejects(t *testing.T) {
 	with := func(m Milestone) []Suggestion {
 		return []Suggestion{valid, {SkillID: docker, Target: Novice, Milestones: []Milestone{m}}}
 	}
+	long := strings.Repeat("a", MaxAdviceTextLen+1)
 	fiveActivities := make([]Activity, MaxActivities+1)
 	for i := range fiveActivities {
 		fiveActivities[i] = Activity{Kind: ActivityBuild, Text: "a thing"}
@@ -146,6 +147,9 @@ func TestValidateProposalRejects(t *testing.T) {
 		{"milestone without activities", with(Milestone{Level: Novice, DoneWhen: "done"})},
 		{"milestone with too many activities", with(Milestone{Level: Novice, DoneWhen: "done", Activities: fiveActivities})},
 		{"activity of an unknown kind", with(Milestone{Level: Novice, DoneWhen: "done", Activities: []Activity{{Kind: "watch", Text: "a video"}}})},
+		{"reason too long", []Suggestion{valid, {SkillID: docker, Target: Novice, Reason: long, Milestones: steps(Novice)}}},
+		{"outcome too long", with(Milestone{Level: Novice, DoneWhen: long, Activities: steps(Novice)[0].Activities})},
+		{"activity too long", with(Milestone{Level: Novice, DoneWhen: "done", Activities: []Activity{{Kind: ActivityRead, Text: long}}})},
 		{"activity without text", with(Milestone{Level: Novice, DoneWhen: "done", Activities: []Activity{{Kind: ActivityRead, Text: " "}}})},
 	}
 	for _, tt := range tests {
@@ -176,6 +180,7 @@ func TestValidateProposalQuestion(t *testing.T) {
 		{name: "one option", question: Question{Text: "Which one?", Options: two[:1]}, wantErr: true},
 		{name: "five options", question: Question{Text: "Which one?", Options: append(append([]Option{}, two...), two[0], two[0], two[0])}, wantErr: true},
 		{name: "option without a title", question: Question{Text: "Which one?", Options: []Option{two[0], {Detail: "x"}}}, wantErr: true},
+		{name: "option with too much text", question: Question{Text: "Which one?", Options: []Option{two[0], {Title: "x", Detail: strings.Repeat("a", MaxAdviceTextLen+1)}}}, wantErr: true},
 		{name: "a second question after an answer", question: Question{Text: "Which one?", Options: two}, clarification: "ML engineer", wantErr: true},
 	}
 	for _, tt := range tests {

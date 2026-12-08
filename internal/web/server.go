@@ -10,6 +10,7 @@ import (
 	"html/template"
 	"io/fs"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -103,7 +104,47 @@ func (s *Server) Routes() http.Handler {
 
 	// Forms are only accepted from the app's own pages, so another site open
 	// in the same browser cannot change data or spend AI requests.
-	return http.NewCrossOriginProtection().Handler(mux)
+	return securityHeaders(http.NewCrossOriginProtection().Handler(mux))
+}
+
+// securityHeaders keeps pages out of other sites' frames and limits them to
+// the app's own scripts and styles. Inline styles carry the progress bars.
+func securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'")
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Referrer-Policy", "same-origin")
+		next.ServeHTTP(w, r)
+	})
+}
+
+// LocalOnly refuses requests that were not addressed to this machine by a
+// loopback name. A server bound to localhost is still reachable from a web
+// page whose domain is re-pointed at 127.0.0.1 (DNS rebinding); such requests
+// look same-origin to the browser but carry the other site's Host.
+func LocalOnly(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !LoopbackHost(r.Host) {
+			http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// LoopbackHost reports whether a host, with or without a port, names this
+// machine: localhost or a loopback IP address.
+func LoopbackHost(hostport string) bool {
+	host := hostport
+	if h, _, err := net.SplitHostPort(hostport); err == nil {
+		host = h
+	}
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(strings.Trim(host, "[]"))
+	return ip != nil && ip.IsLoopback()
 }
 
 // errBadInput marks a request the user can fix. Its message is shown to them.
@@ -151,7 +192,8 @@ func (s *Server) handle(fn func(w http.ResponseWriter, r *http.Request) error) h
 // rejectInput sends the user back to the page they came from with the
 // message shown on it. Only the path of the Referer is used, and only if it
 // is a plain absolute path, so the redirect cannot leave the site. Otherwise
-// the message is the response.
+// the message is the response. The path is sent escaped: browsers drop a raw
+// tab or newline, which would turn "/<tab>/host" into "//host".
 func (s *Server) rejectInput(w http.ResponseWriter, r *http.Request, bad errBadInput) {
 	from, err := url.Parse(r.Referer())
 	// A path starting "//" or "/\" is read by browsers as another host.
@@ -161,7 +203,7 @@ func (s *Server) rejectInput(w http.ResponseWriter, r *http.Request, bad errBadI
 		http.Error(w, bad.Error(), http.StatusBadRequest)
 		return
 	}
-	http.Redirect(w, r, from.Path+"?error="+url.QueryEscape(bad.Error()), http.StatusSeeOther)
+	http.Redirect(w, r, from.EscapedPath()+"?error="+url.QueryEscape(bad.Error()), http.StatusSeeOther)
 }
 
 // forUser is handle for routes under /users/{id}: it loads the user first.

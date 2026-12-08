@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -370,5 +371,24 @@ func TestOpenUpgradesAnOlderDatabase(t *testing.T) {
 	}
 	if err := s.SaveDraft(ctx, 1, learning.Draft{Goal: learning.Goal{Kind: learning.GoalRole, Text: "new"}, Source: learning.SourceManual}, learning.OriginUser); err != nil {
 		t.Errorf("SaveDraft after the upgrade: %v", err)
+	}
+}
+
+func TestConcurrentWritersWaitForEachOther(t *testing.T) {
+	s := openStore(t)
+	ctx := context.Background()
+
+	const writers = 20
+	errs := make(chan error, writers)
+	for i := range writers {
+		go func() {
+			_, err := s.EnsureSkill(ctx, fmt.Sprintf("Skill %d", i), learning.OriginUser)
+			errs <- err
+		}()
+	}
+	for range writers {
+		if err := <-errs; err != nil {
+			t.Errorf("EnsureSkill: %v", err)
+		}
 	}
 }

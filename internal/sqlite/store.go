@@ -31,8 +31,14 @@ type Store struct {
 
 // Open opens the database at path, creating it and its tables if needed.
 func Open(ctx context.Context, path string) (*Store, error) {
-	pragmas := url.Values{"_pragma": {"foreign_keys(1)", "busy_timeout(5000)", "journal_mode(WAL)"}}
-	db, err := sql.Open("sqlite", "file:"+path+"?"+pragmas.Encode())
+	// Transactions take the write lock when they begin. One that read first
+	// and then wrote would fail with SQLITE_BUSY, without waiting, whenever
+	// another writer got in between.
+	params := url.Values{
+		"_pragma": {"foreign_keys(1)", "busy_timeout(5000)", "journal_mode(WAL)"},
+		"_txlock": {"immediate"},
+	}
+	db, err := sql.Open("sqlite", "file:"+path+"?"+params.Encode())
 	if err != nil {
 		return nil, fmt.Errorf("opening database: %w", err)
 	}

@@ -6,10 +6,15 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"unicode/utf8"
 )
 
 // MaxSuggestions is the most requirements a proposal may hold.
 const MaxSuggestions = 25
+
+// MaxAdviceTextLen is the longest any one text in a proposal may be, in
+// runes. The advisor is asked for single sentences.
+const MaxAdviceTextLen = 500
 
 var (
 	// ErrInvalidProposal reports advisor output that was rejected whole.
@@ -133,9 +138,10 @@ func propose(ctx context.Context, a Advisor, req AdviceRequest) (Advice, error) 
 // Rejected: a question without text or with fewer than two or more than four
 // options, a question when the person has already answered one, no
 // suggestions or more than MaxSuggestions, an unknown skill ID, a new skill
-// without a name or with one that is too long or spans lines, a target that is not attainable, and milestones that do
-// not cover every level between the person's current level and the target
-// with an outcome and one to MaxActivities activities each.
+// without a name or with one that is too long or spans lines, a target that
+// is not attainable, any text longer than MaxAdviceTextLen, and milestones
+// that do not cover every level between the person's current level and the
+// target with an outcome and one to MaxActivities activities each.
 func ValidateProposal(p Proposal, req AdviceRequest) (Advice, error) {
 	if p.Question != nil {
 		q, err := validateQuestion(*p.Question, req)
@@ -162,6 +168,9 @@ func ValidateProposal(p Proposal, req AdviceRequest) (Advice, error) {
 
 		if !s.Target.Attainable() {
 			return Advice{}, fmt.Errorf("%w: requirement %d has target level %d", ErrInvalidProposal, i+1, int(s.Target))
+		}
+		if tooLong(s.Reason, s.TransferNote) {
+			return Advice{}, fmt.Errorf("%w: requirement %d has a text over %d characters", ErrInvalidProposal, i+1, MaxAdviceTextLen)
 		}
 
 		var key string
@@ -203,7 +212,19 @@ func ValidateProposal(p Proposal, req AdviceRequest) (Advice, error) {
 	}
 	// The interpretation is shown mid-sentence, so it loses its full stop.
 	interpretation := strings.TrimRight(strings.TrimSpace(p.Interpretation), ". ")
+	if tooLong(interpretation) {
+		return Advice{}, fmt.Errorf("%w: interpretation over %d characters", ErrInvalidProposal, MaxAdviceTextLen)
+	}
 	return Advice{Interpretation: interpretation, Suggestions: out}, nil
+}
+
+func tooLong(texts ...string) bool {
+	for _, t := range texts {
+		if utf8.RuneCountInString(t) > MaxAdviceTextLen {
+			return true
+		}
+	}
+	return false
 }
 
 func validateQuestion(q Question, req AdviceRequest) (Question, error) {
@@ -211,8 +232,8 @@ func validateQuestion(q Question, req AdviceRequest) (Question, error) {
 		return Question{}, fmt.Errorf("%w: asked a second question", ErrInvalidProposal)
 	}
 	q.Text = strings.TrimSpace(q.Text)
-	if q.Text == "" {
-		return Question{}, fmt.Errorf("%w: question without text", ErrInvalidProposal)
+	if q.Text == "" || tooLong(q.Text) {
+		return Question{}, fmt.Errorf("%w: question without text or with too much", ErrInvalidProposal)
 	}
 	if n := len(q.Options); n < 2 || n > 4 {
 		return Question{}, fmt.Errorf("%w: question with %d options, want 2 to 4", ErrInvalidProposal, n)
@@ -221,8 +242,8 @@ func validateQuestion(q Question, req AdviceRequest) (Question, error) {
 	for i, o := range q.Options {
 		o.Title = strings.TrimSpace(o.Title)
 		o.Detail = strings.TrimSpace(o.Detail)
-		if o.Title == "" {
-			return Question{}, fmt.Errorf("%w: option %d has no title", ErrInvalidProposal, i+1)
+		if o.Title == "" || tooLong(o.Title, o.Detail) {
+			return Question{}, fmt.Errorf("%w: option %d has no title or too much text", ErrInvalidProposal, i+1)
 		}
 		q.Options[i] = o
 	}
@@ -244,8 +265,8 @@ func validateMilestones(ms []Milestone, held, target Level) ([]Milestone, error)
 		described[m.Level] = true
 
 		m.DoneWhen = strings.TrimSpace(m.DoneWhen)
-		if m.DoneWhen == "" {
-			return nil, fmt.Errorf("milestone %d does not say when it is reached", int(m.Level))
+		if m.DoneWhen == "" || tooLong(m.DoneWhen) {
+			return nil, fmt.Errorf("milestone %d has no usable outcome", int(m.Level))
 		}
 		if n := len(m.Activities); n == 0 || n > MaxActivities {
 			return nil, fmt.Errorf("milestone %d has %d activities, want 1 to %d", int(m.Level), n, MaxActivities)
@@ -253,7 +274,7 @@ func validateMilestones(ms []Milestone, held, target Level) ([]Milestone, error)
 		m.Activities = slices.Clone(m.Activities)
 		for j, a := range m.Activities {
 			a.Text = strings.TrimSpace(a.Text)
-			if !a.Kind.Valid() || a.Text == "" {
+			if !a.Kind.Valid() || a.Text == "" || tooLong(a.Text) {
 				return nil, fmt.Errorf("milestone %d has an unusable activity", int(m.Level))
 			}
 			m.Activities[j] = a

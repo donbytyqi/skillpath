@@ -69,7 +69,7 @@ Names are matched ignoring case, spacing and punctuation, so typing "golang" or 
 
 The model proposes; Go decides.
 
-- **Validation** ([internal/learning/proposal.go](internal/learning/proposal.go)). Harmless irregularities are normalized: stray whitespace, a "new" skill that already exists in the catalog, a skill listed twice, milestones out of order. Anything else rejects the whole answer: an unknown skill ID, a level outside 1 to 4, an unnamed skill, a level between yours and the target without a milestone, a milestone without an outcome or activities, an empty list or more than 25 items, or a second question after you already answered one. A proposal is never partially dropped.
+- **Validation** ([internal/learning/proposal.go](internal/learning/proposal.go)). Harmless irregularities are normalized: stray whitespace, a "new" skill that already exists in the catalog, a skill listed twice, milestones out of order. Anything else rejects the whole answer: an unknown skill ID, a level outside 1 to 4, an unnamed skill, a level between yours and the target without a milestone, a milestone without an outcome or activities, an empty list or more than 25 items, a text over 500 characters, or a second question after you already answered one. A proposal is never partially dropped.
 - **Review.** A valid proposal becomes a draft. Every step can be opened to read its milestones and activities before you decide. You can accept it as it is, or first remove skills, add skills, change targets and reorder. Your roadmap and profile do not change until you accept; skills the draft introduces are added to the shared skill list straight away, and AI-suggested ones are removed again if nothing ends up using them.
 - **No silent changes.** The AI never changes a level in your profile, and a note about your experience is advice only.
 - **After acceptance** the roadmap is stored, and progress, the next step and roadmap comparison never call the LLM.
@@ -112,7 +112,8 @@ DEMO.md              what the demo video shows
 
 ## Limits
 
-- No login: anyone who can reach the server can open any profile. It is meant to run locally. Form posts from other sites are rejected.
+- No login: anyone who can reach the server can open any profile. It is meant to run locally, and warns at startup when `-addr` is not a loopback address. On localhost, form posts from other sites and requests addressed to any other host name (DNS rebinding) are refused, and pages cannot be framed.
+- No rate limit on AI requests, and the database file is readable by other accounts on the same machine unless you restrict it.
 - One active goal per profile.
 - AI roadmaps are only as good as the model's judgment, which is why they are shown as a draft with reasons and are fully editable. Activities name books and documentation but never link to them, because the model can invent URLs.
 - A step added by hand has milestones but no activities.
