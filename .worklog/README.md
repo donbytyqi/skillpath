@@ -47,7 +47,7 @@ Decisions that shaped the solution, logged when they were made. Each decision ID
 - **Choice:** the shared catalog with normalized matching. Each skill carries one of three origins: taxonomy, AI suggestion, user-added.
 - **Why:** no data to maintain and no fuzzy false positives. `+` and `#` survive normalization so C, C++ and C# stay distinct. Trade-off: a user can still insist on adding "Go" next to "Golang"; they are then separate skills.
 - **Agent's role:** the agent first proposed finer-grained provenance on every skill and edge. I asked for three labels and nothing more, and for no over-engineering of aliases.
-- **Commits:** `f4f104d`
+- **Commits:** `f4f104d`, `c077b48`
 - **Looking back:**
 
 ### D4. The LLM proposes a plan; Go validates it and owns all state
@@ -106,8 +106,8 @@ Decisions that shaped the solution, logged when they were made. Each decision ID
 - **Options considered:** a hand-written `net/http` client; the official SDK; a provider-neutral library; a local model. For failures: retry everything; never retry; classify first.
 - **Choice:** the official SDK with structured JSON output against a schema. One retry for connection errors, timeouts, rate limits and server errors (done by the SDK, capped at one). No retry for rejected or missing credentials, bad requests or a refusal. An unreadable or invalid answer is asked for once more. The UI offers "Try again" only when trying again can help, and always offers manual planning.
 - **Why:** the SDK gives typed errors, timeouts and bounded retries I would otherwise re-implement. The classification lives in one function and is tested against a fake API server for each status. Trade-off: one more dependency, and a spend-limit 429 is treated as temporary although it is not.
-- **Agent's role:** I asked for transient and permanent failures to be told apart. The agent wrote the classifier, then found by running the app that the SDK reports missing credentials before any HTTP call, which its first version wrongly treated as temporary, and fixed it with a test. It skipped server-side refusal fallbacks, which need the SDK's beta endpoint.
-- **Commits:** `22e8ee5`
+- **Agent's role:** I asked for transient and permanent failures to be told apart. The agent wrote the classifier, then found by running the app that the SDK reports missing credentials before any HTTP call, which its first version wrongly treated as temporary, and fixed it with a test. It skipped server-side refusal fallbacks, which need the SDK's beta endpoint. The first live calls then showed answers with an empty "done when" and its text spilled into another field. The agent traced it to the schema being sent with alphabetically sorted keys, fixed the field order and confirmed three clean live runs.
+- **Commits:** `22e8ee5`, `4dd8dff`
 - **Looking back:**
 
 ## Anything else
