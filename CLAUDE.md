@@ -1,6 +1,6 @@
 # Skillpath
 
-A Go web service that builds learning paths from a skill profile and a goal. Hackathon entry for "Go beyond your stack"; the brief is in `CHALLENGE.md` once the project README replaces it, and the work log is `.worklog/README.md`.
+A Go web service that builds learning paths from a skill profile and a goal. Hackathon entry for "Go beyond your stack"; the brief is in `CHALLENGE.md` and the work log is `.worklog/README.md`.
 
 ## Layout
 

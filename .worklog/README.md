@@ -107,7 +107,7 @@ Decisions that shaped the solution, logged when they were made. Each decision ID
 - **Choice:** the official SDK with structured JSON output against a schema. One retry for connection errors, timeouts, rate limits and server errors (done by the SDK, capped at one). No retry for rejected or missing credentials, bad requests or a refusal. An unreadable or invalid answer is asked for once more. The UI offers "Try again" only when trying again can help, and always offers manual planning.
 - **Why:** the SDK gives typed errors, timeouts and bounded retries I would otherwise re-implement. The classification lives in one function and is tested against a fake API server for each status. Trade-off: one more dependency, and a spend-limit 429 is treated as temporary although it is not.
 - **Agent's role:** I asked for transient and permanent failures to be told apart. The agent wrote the classifier, then found by running the app that the SDK reports missing credentials before any HTTP call, which its first version wrongly treated as temporary, and fixed it with a test. It skipped server-side refusal fallbacks, which need the SDK's beta endpoint.
-- **Commits:**
+- **Commits:** `22e8ee5`
 - **Looking back:**
 
 ## Anything else
