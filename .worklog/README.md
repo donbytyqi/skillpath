@@ -59,7 +59,7 @@ Decisions that shaped the solution, logged when they were made. Each decision ID
 - **Choice:** propose and validate. A proposal is normalized where that is harmless (whitespace, a "new" skill that already exists, a skill listed twice) and otherwise rejected whole. Invalid output is requested once more.
 - **Why:** templates would limit goals to what I wrote in advance; LLM-first makes progress and re-planning depend on a live call and loses consistency between calls. Validation cannot prove a plan is good, so every AI item stays visible, labelled and editable before it is accepted. Trade-off: the most code of the three.
 - **Agent's role:** the agent laid out the three approaches and recommended this one. Its first version dropped invalid items from a response; I pointed out that leaves an incomplete plan and asked for the normalize-or-reject split. I also ruled that the LLM may suggest that experience transfers but never changes a level.
-- **Commits:**
+- **Commits:** `635aae2`
 - **Looking back:**
 
 ### D5. Progress is derived from the profile, with no "done" flag
@@ -71,6 +71,18 @@ Decisions that shaped the solution, logged when they were made. Each decision ID
 - **Choice:** no flag. A plan stores what the goal requires; the gap, progress and next step are computed from current levels. "Mark as reached" raises the profile level to the target.
 - **Why:** one source of truth, so conflicting states cannot exist, and goal changes, profile edits and plan edits all re-derive correctly for free. Trade-off: the path cannot tell "learned through this plan" from "already knew it".
 - **Agent's role:** the agent's spec had the done flag. I raised both inconsistencies and proposed deriving the state; the agent reworked the spec around it.
+- **Commits:** `635aae2`
+- **Looking back:**
+
+### D6. SQLite through `database/sql` with a pure-Go driver
+
+- **When:** day 5
+- **Area:** data
+- **Context:** the service stores users, profile skills, custom skills and plans, and must run locally for anyone with one command.
+- **Options considered:** a JSON file behind a mutex; SQLite with the cgo driver; SQLite with the pure-Go `modernc.org/sqlite` driver; PostgreSQL.
+- **Choice:** SQLite with the pure-Go driver, hand-written SQL, schema embedded in the binary.
+- **Why:** the data is relational, and transactions matter here: accepting a draft must replace the active plan atomically, and a failed AI request must never leave a half-written plan. Pure Go means `go run .` works with no C toolchain. Trade-off: one dependency and more code than a JSON file.
+- **Agent's role:** the agent presented the four options with a recommendation and I chose. I had told it not to trade code quality for speed, which ruled out the JSON file.
 - **Commits:**
 - **Looking back:**
 

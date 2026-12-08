@@ -3,9 +3,20 @@
 package learning
 
 import (
+	"errors"
 	"strings"
 	"unicode"
 )
+
+// ErrNotFound reports a user, skill or plan that does not exist.
+var ErrNotFound = errors.New("not found")
+
+// User is a person with a profile.
+type User struct {
+	ID         int64
+	Name       string
+	Background string
+}
 
 // Origin says how a skill entered the catalog.
 type Origin string
