@@ -131,7 +131,7 @@ Decisions that shaped the solution, logged when they were made. Each decision ID
 - **Choice:** the structured answer is either a roadmap or one question with two to four options. The person picks one or answers in their own words, and the request is repeated with that answer. Go rejects a second question as an invalid answer. Every roadmap carries a one-line "Planned for".
 - **Why:** a question costs three seconds and avoids a roadmap for the wrong job. A hard limit of one round keeps it a form, not a chat, and keeps the failure handling unchanged. Trade-off: whether a goal counts as unclear is the model's judgment, steered only by the prompt.
 - **Agent's role:** I reported the problem. The agent proposed the one-question design and the "Planned for" line, I approved it, and it verified live that the ambiguous goal is asked about and a clear one is not.
-- **Commits:**
+- **Commits:** `8df45cc`
 - **Looking back:**
 
 ### D11. One milestone per level, each with an outcome and ways to learn
@@ -143,7 +143,7 @@ Decisions that shaped the solution, logged when they were made. Each decision ID
 - **Choice:** per-level milestones. The model must describe every level the person still has to climb, with an outcome and one to four activities of kind build, practise or read, or the whole answer is rejected. "I've reached Working" raises the profile one level, so progress is still derived from the profile (D5). Milestones are stored as JSON on the requirement. A step added by hand may carry one optional outcome. Transfer notes are now left empty unless the overlap is direct.
 - **Why:** levels already exist in the model, so milestones need no new concept and no "done" flag. Typed activities render as a consistent list. No links, because the model invents URLs. Trade-off: answers are about three times longer; I lowered the model's effort setting to keep a roadmap near 20 seconds, and the old plan tables are dropped on upgrade instead of migrated.
 - **Agent's role:** I listed the problems and asked for milestones, how-to-learn and no forced connections. The agent designed the per-level model and the validation, and flagged the response-time cost before building. I decided that manual steps keep completion criteria optional.
-- **Commits:**
+- **Commits:** `8df45cc`
 - **Looking back:**
 
 ### D12. Redesign the UI as a roadmap, designed in Pencil first
@@ -155,7 +155,7 @@ Decisions that shaped the solution, logged when they were made. Each decision ID
 - **Choice:** design all screens in Pencil (`design/skillpath.pen`), agree on them, then rewrite the templates and CSS to match. Still server-rendered (D7): expandable steps are `<details>`, and the review screen is one form whose every button saves all rows first.
 - **Why:** agreeing on pictures was faster than iterating on code, and it settled product questions early: taxonomy labels hidden, milestones visible before accepting, a proper goal-reached screen. The single form fixes a review finding where edits were lost if Accept was pressed before Update. Trade-off: reordering uses up and down buttons, not drag and drop.
 - **Agent's role:** the agent drew the screens in Pencil from my brief and raised the open questions; I decided them. It then implemented the design and compared headless-browser screenshots of every state with it.
-- **Commits:**
+- **Commits:** `8df45cc`
 - **Looking back:**
 
 ## Anything else
