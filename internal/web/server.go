@@ -39,7 +39,7 @@ type Store interface {
 
 	ActivePlan(ctx context.Context, userID int64) (learning.Plan, error)
 	DraftPlan(ctx context.Context, userID int64) (learning.Plan, error)
-	SaveDraft(ctx context.Context, userID int64, goal learning.Goal, source learning.Source, suggestions []learning.Suggestion, newSkillOrigin learning.Origin) error
+	SaveDraft(ctx context.Context, userID int64, draft learning.Draft, newSkillOrigin learning.Origin) error
 	SetDraftRequirements(ctx context.Context, userID int64, reqs []learning.Requirement) error
 	AcceptDraft(ctx context.Context, userID int64) error
 	DiscardDraft(ctx context.Context, userID int64) error
@@ -94,16 +94,11 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("POST /users/{id}/goal", s.forUser(s.submitGoal))
 
 	mux.Handle("GET /users/{id}/draft", s.forUser(s.showDraft))
+	mux.Handle("POST /users/{id}/draft", s.forUser(s.updateDraft))
 	mux.Handle("POST /users/{id}/draft/edit", s.forUser(s.editActivePlan))
-	mux.Handle("POST /users/{id}/draft/skills", s.forUser(s.addDraftSkill))
-	mux.Handle("POST /users/{id}/draft/skills/{skill}", s.forUser(s.updateDraftSkill))
-	mux.Handle("POST /users/{id}/draft/skills/{skill}/remove", s.forUser(s.removeDraftSkill))
-	mux.Handle("POST /users/{id}/draft/skills/{skill}/move", s.forUser(s.moveDraftSkill))
-	mux.Handle("POST /users/{id}/draft/accept", s.forUser(s.acceptDraft))
-	mux.Handle("POST /users/{id}/draft/discard", s.forUser(s.discardDraft))
 
 	mux.Handle("GET /users/{id}/path", s.forUser(s.showPath))
-	mux.Handle("POST /users/{id}/path/{skill}/reach", s.forUser(s.reachTarget))
+	mux.Handle("POST /users/{id}/path/{skill}/reach", s.forUser(s.reachMilestone))
 
 	// Forms are only accepted from the app's own pages, so another site open
 	// in the same browser cannot change data or spend AI requests.

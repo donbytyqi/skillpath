@@ -7,28 +7,30 @@
 <link rel="stylesheet" href="/static/app.css">
 <script src="/static/app.js" defer></script>
 </head>
-<body>
+<body class="tab-{{block "tab" .}}none{{end}}">
 <header class="top">
-  <a class="brand" href="/">Skillpath</a>
+  <a class="brand" href="/"><span class="brand-mark">{{template "icon-route"}}</span>Skillpath</a>
   {{with .User}}
-  <nav>
-    <span class="who">{{.Name}}</span>
-    <a href="/users/{{.ID}}">Profile</a>
-    <a href="/users/{{.ID}}/goal">Goal</a>
-    <a href="/users/{{.ID}}/path">Path</a>
+  <nav class="tabs" aria-label="Sections">
+    <a data-tab="roadmap" href="/users/{{.ID}}/path">Roadmap</a>
+    <a data-tab="skills" href="/users/{{.ID}}">Skills</a>
+    <a data-tab="goal" href="/users/{{.ID}}/goal">Goal</a>
   </nav>
+  <a class="who" href="/" title="Switch profile"><span class="avatar">{{initial .Name}}</span>{{.Name}}</a>
   {{end}}
 </header>
 <main>
-  {{with .Notice}}<p class="notice" role="status">{{.}}</p>{{end}}
-  {{with .Error}}<p class="notice problem" role="alert">{{.}}</p>{{end}}
-  {{if .HasDraft}}<p class="notice pending">You have a draft plan waiting. <a href="/users/{{.User.ID}}/draft">Review it</a></p>{{end}}
+  <div class="column">
+    {{with .Notice}}<p class="notice" role="status">{{template "icon-check"}}{{.}}</p>{{end}}
+    {{with .Error}}<p class="notice problem" role="alert">{{template "icon-alert"}}{{.}}</p>{{end}}
+    {{if .HasDraft}}<p class="notice pending">You have a draft roadmap waiting. <a href="/users/{{.User.ID}}/draft">Review it</a></p>{{end}}
+  </div>
   {{template "content" .}}
 </main>
 </body>
 </html>{{end}}
 
-{{define "origin"}}<span class="badge origin-{{.Origin}}">{{originLabel .Origin}}</span>{{end}}
+{{define "origin"}}{{with originLabel .Origin}}<span class="chip">{{.}}</span>{{end}}{{end}}
 
 {{define "levels"}}<select name="{{.Name}}" aria-label="Level">
 {{range .Options}}<option value="{{printf "%d" .Level}}" {{if .Selected}}selected{{end}}>{{.Level}}</option>{{end}}
@@ -37,3 +39,36 @@
 {{define "catalog"}}<datalist id="catalog">
 {{range .}}<option value="{{.Name}}">{{end}}
 </datalist>{{end}}
+
+{{/* The milestones of one requirement, each with its outcome and activities. */}}
+{{define "milestones"}}<ol class="preview">
+{{range .Steps}}
+  <li class="preview-step is-{{.State}}">
+    <span class="preview-level">{{.Level}}</span>
+    <div class="preview-text">
+      {{if .DoneWhen}}<p class="preview-done">{{.DoneWhen}}</p>{{else}}<p class="preview-done muted">{{if eq .State "reached"}}Already reached{{else}}No completion criteria set{{end}}</p>{{end}}
+      {{if .Activities}}<ul class="preview-acts">{{range .Activities}}<li><b>{{activityLabel .Kind}}</b> {{.Text}}</li>{{end}}</ul>{{end}}
+    </div>
+  </li>
+{{end}}
+</ol>{{end}}
+
+{{define "icon-route"}}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>{{end}}
+{{define "icon-check"}}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>{{end}}
+{{define "icon-chevron"}}<svg class="icon chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>{{end}}
+{{define "icon-x"}}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>{{end}}
+{{define "icon-plus"}}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>{{end}}
+{{define "icon-up"}}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7-7 7 7M12 19V5"/></svg>{{end}}
+{{define "icon-down"}}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>{{end}}
+{{define "icon-arrow"}}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>{{end}}
+{{define "icon-alert"}}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>{{end}}
+{{define "icon-flag"}}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1zM4 22v-7"/></svg>{{end}}
+{{define "icon-build"}}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>{{end}}
+{{define "icon-practise"}}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m17 1 4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>{{end}}
+{{define "icon-read"}}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>{{end}}
+{{define "icon-star"}}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></svg>{{end}}
+{{define "icon-retry"}}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>{{end}}
+{{define "icon-cloud-off"}}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22.61 16.95A5 5 0 0 0 18 10h-1.26a8 8 0 0 0-7.05-6M5 5a8 8 0 0 0 4 15h9a5 5 0 0 0 1.7-.3M1 1l22 22"/></svg>{{end}}
+{{define "icon-award"}}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="7"/><path d="M8.21 13.89 7 23l5-3 5 3-1.21-9.12"/></svg>{{end}}
+{{define "icon-search"}}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>{{end}}
+{{define "icon-pencil"}}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/></svg>{{end}}

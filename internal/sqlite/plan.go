@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -31,8 +32,8 @@ func (s *Store) plan(ctx context.Context, userID int64, status string) (learning
 		plan learning.Plan
 	)
 	err := s.db.QueryRowContext(ctx, `
-		SELECT id, goal_kind, goal_text, source FROM plans WHERE user_id = ? AND status = ?`, userID, status).
-		Scan(&id, &plan.Goal.Kind, &plan.Goal.Text, &plan.Source)
+		SELECT id, goal_kind, goal_text, interpretation, source FROM plans WHERE user_id = ? AND status = ?`, userID, status).
+		Scan(&id, &plan.Goal.Kind, &plan.Goal.Text, &plan.Interpretation, &plan.Source)
 	if errors.Is(err, sql.ErrNoRows) {
 		return learning.Plan{}, fmt.Errorf("%s plan for user %d: %w", status, userID, learning.ErrNotFound)
 	}
@@ -41,7 +42,7 @@ func (s *Store) plan(ctx context.Context, userID int64, status string) (learning
 	}
 
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT skill_id, target_level, reason, done_when, transfer_note
+		SELECT skill_id, target_level, reason, transfer_note, milestones
 		FROM requirements WHERE plan_id = ? ORDER BY position`, id)
 	if err != nil {
 		return learning.Plan{}, fmt.Errorf("querying requirements: %w", err)
@@ -49,9 +50,15 @@ func (s *Store) plan(ctx context.Context, userID int64, status string) (learning
 	defer rows.Close()
 
 	for rows.Next() {
-		var r learning.Requirement
-		if err := rows.Scan(&r.SkillID, &r.Target, &r.Reason, &r.DoneWhen, &r.TransferNote); err != nil {
+		var (
+			r          learning.Requirement
+			milestones string
+		)
+		if err := rows.Scan(&r.SkillID, &r.Target, &r.Reason, &r.TransferNote, &milestones); err != nil {
 			return learning.Plan{}, fmt.Errorf("scanning requirement: %w", err)
+		}
+		if r.Milestones, err = decodeMilestones(milestones); err != nil {
+			return learning.Plan{}, fmt.Errorf("milestones of skill %d: %w", r.SkillID, err)
 		}
 		plan.Requirements = append(plan.Requirements, r)
 	}
@@ -61,24 +68,24 @@ func (s *Store) plan(ctx context.Context, userID int64, status string) (learning
 	return plan, nil
 }
 
-// SaveDraft replaces a user's draft with one built from suggestions, in order.
-// A suggestion that names a new skill adds that skill to the catalog with
-// newSkillOrigin. The active plan is not touched.
-func (s *Store) SaveDraft(ctx context.Context, userID int64, goal learning.Goal, source learning.Source, suggestions []learning.Suggestion, newSkillOrigin learning.Origin) error {
+// SaveDraft replaces a user's draft with one built from d's suggestions, in
+// order. A suggestion that names a new skill adds that skill to the catalog
+// with newSkillOrigin. The active plan is not touched.
+func (s *Store) SaveDraft(ctx context.Context, userID int64, d learning.Draft, newSkillOrigin learning.Origin) error {
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		if err := deleteDraft(ctx, tx, userID); err != nil {
 			return err
 		}
 		var planID int64
 		err := tx.QueryRowContext(ctx, `
-			INSERT INTO plans (user_id, status, goal_kind, goal_text, source) VALUES (?, ?, ?, ?, ?)
-			RETURNING id`, userID, statusDraft, goal.Kind, goal.Text, source).Scan(&planID)
+			INSERT INTO plans (user_id, status, goal_kind, goal_text, interpretation, source) VALUES (?, ?, ?, ?, ?, ?)
+			RETURNING id`, userID, statusDraft, d.Goal.Kind, d.Goal.Text, d.Interpretation, d.Source).Scan(&planID)
 		if err != nil {
 			return fmt.Errorf("creating draft: %w", err)
 		}
 
-		reqs := make([]learning.Requirement, 0, len(suggestions))
-		for _, sg := range suggestions {
+		reqs := make([]learning.Requirement, 0, len(d.Suggestions))
+		for _, sg := range d.Suggestions {
 			if sg.SkillID == 0 {
 				sk, err := ensureSkill(ctx, tx, sg.NewSkill, newSkillOrigin)
 				if err != nil {
@@ -90,8 +97,8 @@ func (s *Store) SaveDraft(ctx context.Context, userID int64, goal learning.Goal,
 				SkillID:      sg.SkillID,
 				Target:       sg.Target,
 				Reason:       sg.Reason,
-				DoneWhen:     sg.DoneWhen,
 				TransferNote: sg.TransferNote,
+				Milestones:   sg.Milestones,
 			})
 		}
 		if err := insertRequirements(ctx, tx, planID, reqs); err != nil {
@@ -181,13 +188,59 @@ func planID(ctx context.Context, tx *sql.Tx, userID int64, status string) (int64
 
 func insertRequirements(ctx context.Context, tx *sql.Tx, planID int64, reqs []learning.Requirement) error {
 	for i, r := range reqs {
-		_, err := tx.ExecContext(ctx, `
-			INSERT INTO requirements (plan_id, skill_id, position, target_level, reason, done_when, transfer_note)
+		milestones, err := encodeMilestones(r.Milestones)
+		if err != nil {
+			return fmt.Errorf("milestones of skill %d: %w", r.SkillID, err)
+		}
+		_, err = tx.ExecContext(ctx, `
+			INSERT INTO requirements (plan_id, skill_id, position, target_level, reason, transfer_note, milestones)
 			VALUES (?, ?, ?, ?, ?, ?, ?)`,
-			planID, r.SkillID, i, r.Target, r.Reason, r.DoneWhen, r.TransferNote)
+			planID, r.SkillID, i, r.Target, r.Reason, r.TransferNote, milestones)
 		if err != nil {
 			return fmt.Errorf("saving requirement for skill %d: %w", r.SkillID, err)
 		}
 	}
 	return nil
+}
+
+// storedMilestone and storedActivity are the JSON form of a milestone.
+type storedMilestone struct {
+	Level      learning.Level   `json:"level"`
+	DoneWhen   string           `json:"done_when"`
+	Activities []storedActivity `json:"activities"`
+}
+
+type storedActivity struct {
+	Kind learning.ActivityKind `json:"kind"`
+	Text string                `json:"text"`
+}
+
+func encodeMilestones(ms []learning.Milestone) (string, error) {
+	stored := make([]storedMilestone, len(ms))
+	for i, m := range ms {
+		stored[i] = storedMilestone{Level: m.Level, DoneWhen: m.DoneWhen, Activities: make([]storedActivity, len(m.Activities))}
+		for j, a := range m.Activities {
+			stored[i].Activities[j] = storedActivity(a)
+		}
+	}
+	b, err := json.Marshal(stored)
+	return string(b), err
+}
+
+func decodeMilestones(text string) ([]learning.Milestone, error) {
+	var stored []storedMilestone
+	if err := json.Unmarshal([]byte(text), &stored); err != nil {
+		return nil, err
+	}
+	if len(stored) == 0 {
+		return nil, nil
+	}
+	ms := make([]learning.Milestone, len(stored))
+	for i, m := range stored {
+		ms[i] = learning.Milestone{Level: m.Level, DoneWhen: m.DoneWhen}
+		for _, a := range m.Activities {
+			ms[i].Activities = append(ms[i].Activities, learning.Activity(a))
+		}
+	}
+	return ms, nil
 }

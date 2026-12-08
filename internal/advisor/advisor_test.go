@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -77,9 +78,12 @@ func fakeAPI(t *testing.T, status int, body string) (*Client, *atomic.Int32, *at
 }
 
 func TestProposeDecodesTheAnswer(t *testing.T) {
-	const answer = `{"requirements":[
-		{"skill_id":52,"new_skill":null,"target_level":2,"reason":"core language","done_when":"ship a service","transfer_note":"Swift helps"},
-		{"skill_id":null,"new_skill":"Go concurrency","target_level":1,"reason":"goroutines","done_when":"write a worker pool","transfer_note":null}
+	const answer = `{"question":null,"interpretation":"backend services","requirements":[
+		{"skill_id":52,"new_skill":null,"target_level":2,"reason":"core language","transfer_note":"Swift helps","milestones":[
+			{"level":1,"done_when":"finish the tour","activities":[{"kind":"read","text":"the tour of Go"}]},
+			{"level":2,"done_when":"ship a service","activities":[{"kind":"build","text":"a URL shortener"},{"kind":"practise","text":"table-driven tests"}]}
+		]},
+		{"skill_id":null,"new_skill":"Go concurrency","target_level":1,"reason":"goroutines","transfer_note":null,"milestones":[]}
 	]}`
 	client, calls, lastBody := fakeAPI(t, http.StatusOK, messageJSON(t, "end_turn", answer))
 
@@ -87,25 +91,29 @@ func TestProposeDecodesTheAnswer(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Propose: %v", err)
 	}
-	want := []learning.Suggestion{
-		{SkillID: 52, Target: learning.Working, Reason: "core language", DoneWhen: "ship a service", TransferNote: "Swift helps"},
-		{NewSkill: "Go concurrency", Target: learning.Novice, Reason: "goroutines", DoneWhen: "write a worker pool"},
+	want := learning.Proposal{
+		Interpretation: "backend services",
+		Suggestions: []learning.Suggestion{
+			{SkillID: 52, Target: learning.Working, Reason: "core language", TransferNote: "Swift helps", Milestones: []learning.Milestone{
+				{Level: learning.Novice, DoneWhen: "finish the tour", Activities: []learning.Activity{{Kind: learning.ActivityRead, Text: "the tour of Go"}}},
+				{Level: learning.Working, DoneWhen: "ship a service", Activities: []learning.Activity{
+					{Kind: learning.ActivityBuild, Text: "a URL shortener"},
+					{Kind: learning.ActivityPractise, Text: "table-driven tests"},
+				}},
+			}},
+			{NewSkill: "Go concurrency", Target: learning.Novice, Reason: "goroutines"},
+		},
 	}
-	if len(got.Suggestions) != len(want) {
-		t.Fatalf("got %d suggestions, want %d", len(got.Suggestions), len(want))
-	}
-	for i := range want {
-		if got.Suggestions[i] != want[i] {
-			t.Errorf("suggestion %d = %+v, want %+v", i, got.Suggestions[i], want[i])
-		}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("proposal =\n%+v\nwant\n%+v", got, want)
 	}
 	if calls.Load() != 1 {
 		t.Errorf("API called %d times, want 1", calls.Load())
 	}
 
 	sent := lastBody.Load().(string)
-	// The model fills fields in schema order: the outcome must come last.
-	order := []string{`"skill_id":`, `"new_skill":`, `"target_level":`, `"reason":`, `"transfer_note":`, `"done_when":`}
+	// The model fills fields in schema order: each must follow what it depends on.
+	order := []string{`"question":`, `"interpretation":`, `"requirements":`, `"skill_id":`, `"new_skill":`, `"target_level":`, `"reason":`, `"transfer_note":`, `"milestones":`, `"level":`, `"done_when":`, `"activities":`}
 	schema := sent[strings.Index(sent, `"output_config"`):]
 	last := -1
 	for _, field := range order {
@@ -151,6 +159,31 @@ func TestProposeClassifiesFailures(t *testing.T) {
 				t.Errorf("API called %d times, want %d", calls.Load(), tt.wantCalls)
 			}
 		})
+	}
+}
+
+func TestProposeDecodesAQuestion(t *testing.T) {
+	const answer = `{"question":{"text":"Which role?","options":[
+		{"title":"ML engineer","detail":"ships models"},
+		{"title":"Research engineer","detail":"runs experiments"}
+	]},"interpretation":"","requirements":[]}`
+	client, _, lastBody := fakeAPI(t, http.StatusOK, messageJSON(t, "end_turn", answer))
+
+	req := request(t)
+	req.Clarification = "ML engineer: ships models"
+	got, err := client.Propose(context.Background(), req)
+	if err != nil {
+		t.Fatalf("Propose: %v", err)
+	}
+	want := &learning.Question{Text: "Which role?", Options: []learning.Option{
+		{Title: "ML engineer", Detail: "ships models"},
+		{Title: "Research engineer", Detail: "runs experiments"},
+	}}
+	if !reflect.DeepEqual(got.Question, want) || got.Suggestions != nil {
+		t.Errorf("proposal = %+v, want only the question %+v", got, want)
+	}
+	if sent := lastBody.Load().(string); !strings.Contains(sent, "the person answered: ML engineer: ships models") {
+		t.Error("the request does not carry the person's answer to the earlier question")
 	}
 }
 

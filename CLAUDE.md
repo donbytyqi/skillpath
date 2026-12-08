@@ -9,6 +9,7 @@ A Go web service that builds learning paths from a skill profile and a goal. Hac
 - `internal/sqlite`: the store.
 - `internal/advisor`: the Claude client and its error classification.
 - `internal/web`: handlers, templates, static files.
+- `design/skillpath.pen`: the UI design. Templates and CSS follow it.
 
 ## Go conventions
 
@@ -23,7 +24,8 @@ A Go web service that builds learning paths from a skill profile and a goal. Hac
 ## Product rules that code must not break
 
 - `skills.json` is never modified. `parent_id` is a taxonomy relation, not a prerequisite.
-- A requirement is met when the profile level is at or above its target. There is no stored "done" state.
+- A requirement is met when the profile level is at or above its target, and a milestone when it is at or above the milestone's level. There is no stored "done" state.
+- The LLM may ask one question about an unclear goal. A second question is an invalid answer.
 - The LLM proposes; Go validates and owns all state. An AI proposal is normalised safely or rejected whole, never partially dropped.
 - The LLM never changes a profile level.
 - A failed AI request leaves the active plan untouched.

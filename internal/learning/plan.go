@@ -30,22 +30,25 @@ const (
 	SourceManual Source = "manual"
 )
 
-// Requirement is one skill a plan asks for, at a target level.
+// Requirement is one skill a plan asks for, at a target level. Milestones
+// describe the levels on the way there; they may cover only some of them.
 type Requirement struct {
 	SkillID      int64
 	Target       Level
 	Reason       string
-	DoneWhen     string
 	TransferNote string
+	Milestones   []Milestone
 }
 
 // Plan is a goal and the ordered requirements for reaching it. A plan stores
 // what the goal needs, never what the person still lacks: that is derived from
 // their current levels by Assess.
 type Plan struct {
-	Goal         Goal
-	Source       Source
-	Requirements []Requirement
+	Goal Goal
+	// Interpretation is how the advisor read the goal. Empty for manual plans.
+	Interpretation string
+	Source         Source
+	Requirements   []Requirement
 }
 
 // Assessment is a requirement seen against the person's current level.
@@ -57,6 +60,15 @@ type Assessment struct {
 // Met reports whether the current level reaches the target.
 func (a Assessment) Met() bool {
 	return a.Current >= a.Target
+}
+
+// NextLevel returns the level of the milestone the person is working on, or
+// None when the requirement is met.
+func (a Assessment) NextLevel() Level {
+	if a.Met() {
+		return None
+	}
+	return a.Current + 1
 }
 
 // Assess pairs each requirement with the current level of its skill, keeping

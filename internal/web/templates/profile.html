@@ -1,63 +1,47 @@
-{{define "title"}}{{.User.Name}} · Profile{{end}}
+{{define "title"}}{{.User.Name}} · Skills{{end}}
+{{define "tab"}}skills{{end}}
 {{define "content"}}
-<h1>Skill profile</h1>
+<div class="column">
+  <header class="page-head">
+    <h1>Your skills</h1>
+    <p class="lead">Your roadmap measures every gap against these levels.</p>
+  </header>
 
-<section class="panel">
-  <h2>Goal</h2>
-  {{if .Goal.Text}}
-  <p><span class="tag">{{.Goal.Kind}}</span> {{.Goal.Text}}</p>
-  <p><a href="/users/{{.User.ID}}/path">Open path</a> · <a href="/users/{{.User.ID}}/goal">Change goal</a></p>
-  {{else}}
-  <p class="muted">No goal yet.</p>
-  <p><a class="button primary" href="/users/{{.User.ID}}/goal">Set a goal</a></p>
-  {{end}}
-</section>
-
-<section class="panel">
-  <h2>Background</h2>
-  <form method="post" action="/users/{{.User.ID}}/background">
-    <textarea name="background" rows="3" maxlength="2000" placeholder="Roles, years, the kind of work you have done">{{.User.Background}}</textarea>
-    <button>Save background</button>
+  <form method="post" action="/users/{{.User.ID}}/background" class="card background">
+    <label class="label" for="background">Background</label>
+    <textarea id="background" name="background" rows="2" maxlength="2000" placeholder="Roles, years, the kind of work you have done">{{.User.Background}}</textarea>
+    <button class="button small">Save</button>
   </form>
-</section>
 
-<section class="panel">
-  <h2>Skills</h2>
-  {{if .Profile}}
-  <table>
-    <thead><tr><th>Skill</th><th>Level</th><th>Years</th><th></th></tr></thead>
-    <tbody>
-    {{range .Profile}}
-    <tr>
-      <td>{{.Skill.Name}} {{template "origin" .Skill}}</td>
-      <td colspan="2">
-        <form method="post" action="/users/{{$.User.ID}}/skills" class="inline">
-          <input type="hidden" name="skill_id" value="{{.Skill.ID}}">
-          {{template "levels" (levelPick "level" .Level)}}
-          <input type="number" name="years" min="0" max="80" step="0.5" value="{{if .Years}}{{.Years}}{{end}}" placeholder="years" aria-label="Years of experience">
-          <button>Save</button>
-        </form>
-      </td>
-      <td>
-        <form method="post" action="/users/{{$.User.ID}}/skills/{{.Skill.ID}}/remove">
-          <button class="quiet">Remove</button>
-        </form>
-      </td>
-    </tr>
-    {{end}}
-    </tbody>
-  </table>
-  {{else}}
-  <p class="muted">No skills yet.</p>
-  {{end}}
-
-  <h3>Add a skill</h3>
-  <form method="post" action="/users/{{.User.ID}}/skills" class="inline">
-    <label>Skill <input name="name" list="catalog" required maxlength="80" placeholder="Search or type a new one"></label>
-    <label>Level {{template "levels" (levelPick "level" 2)}}</label>
-    <label>Years <input type="number" name="years" min="0" max="80" step="0.5"></label>
-    <button class="primary">Add skill</button>
+  <form method="post" action="/users/{{.User.ID}}/skills" class="add-row">
+    <label class="field with-icon">{{template "icon-search"}}<input name="name" list="catalog" required maxlength="80" placeholder="Add a skill" aria-label="Skill"></label>
+    {{template "levels" (levelPick "level" 2)}}
+    <input class="field years" type="number" name="years" min="0" max="80" step="0.5" placeholder="Years" aria-label="Years of experience">
+    <button class="button primary">{{template "icon-plus"}}Add</button>
   </form>
   {{template "catalog" .Catalog}}
-</section>
+
+  {{if .Profile}}
+  <ul class="rows">
+    {{range .Profile}}
+    <li class="row skill-row">
+      <span class="row-name">{{.Skill.Name}} {{template "origin" .Skill}}</span>
+      <span class="muted small">{{if .Years}}{{.Years}} {{if eq .Years 1.0}}yr{{else}}yrs{{end}}{{end}}</span>
+      <span class="meter level-{{printf "%d" .Level}}" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <form method="post" action="/users/{{$.User.ID}}/skills" class="inline">
+        <input type="hidden" name="skill_id" value="{{.Skill.ID}}">
+        <input type="hidden" name="years" value="{{.Years}}">
+        {{template "levels" (levelPick "level" .Level)}}
+        <button class="button small js-hide">Save</button>
+      </form>
+      <form method="post" action="/users/{{$.User.ID}}/skills/{{.Skill.ID}}/remove" class="inline">
+        <button class="icon-button" aria-label="Remove {{.Skill.Name}}">{{template "icon-x"}}</button>
+      </form>
+    </li>
+    {{end}}
+  </ul>
+  {{else}}
+  <p class="empty-note">No skills yet. Add the ones you already have, with an honest level.</p>
+  {{end}}
+</div>
 {{end}}

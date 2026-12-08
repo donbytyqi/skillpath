@@ -25,10 +25,12 @@ type fakeAdvisor struct {
 	proposal learning.Proposal
 	err      error
 	calls    int
+	last     learning.AdviceRequest
 }
 
-func (a *fakeAdvisor) Propose(context.Context, learning.AdviceRequest) (learning.Proposal, error) {
+func (a *fakeAdvisor) Propose(_ context.Context, req learning.AdviceRequest) (learning.Proposal, error) {
 	a.calls++
+	a.last = req
 	return a.proposal, a.err
 }
 
@@ -99,19 +101,42 @@ func goalForm(action string) url.Values {
 	return url.Values{"kind": {"role"}, "text": {"Go backend developer"}, "action": {action}}
 }
 
+// described returns AI-style milestones for each of the given levels.
+func described(levels ...learning.Level) []learning.Milestone {
+	out := make([]learning.Milestone, len(levels))
+	for i, l := range levels {
+		out[i] = learning.Milestone{
+			Level:      l,
+			DoneWhen:   fmt.Sprintf("outcome for %s", l),
+			Activities: []learning.Activity{{Kind: learning.ActivityBuild, Text: fmt.Sprintf("project for %s", l)}},
+		}
+	}
+	return out
+}
+
+func addStep(name, target string) url.Values {
+	return url.Values{"action": {"save"}, "new_name": {name}, "new_target": {target}}
+}
+
+var accept = url.Values{"action": {"accept"}}
+
 func TestSuggestedPlanIsADraftUntilAccepted(t *testing.T) {
 	a := newApp(t)
 	ctx := context.Background()
-	a.advisor.proposal = learning.Proposal{Suggestions: []learning.Suggestion{
-		{SkillID: golang, Target: learning.Working, Reason: "the core language", DoneWhen: "ship a service"},
-		{NewSkill: "Go concurrency", Target: learning.Novice, DoneWhen: "write a worker pool"},
-	}}
+	a.advisor.proposal = learning.Proposal{
+		Interpretation: "backend services, not tooling",
+		Suggestions: []learning.Suggestion{
+			{SkillID: golang, Target: learning.Working, Reason: "the core language", Milestones: described(learning.Novice, learning.Working)},
+			{NewSkill: "Go concurrency", Target: learning.Novice, Milestones: described(learning.Novice)},
+		},
+	}
 
 	status, body := a.post("/goal", goalForm("suggest"))
 	if status != http.StatusOK {
 		t.Fatalf("status = %d, want 200", status)
 	}
-	for _, want := range []string{"Review plan", "the core language", "Go concurrency", "AI suggestion"} {
+	// The review shows what will be learned and how, before anything is accepted.
+	for _, want := range []string{"Draft roadmap", "Planned for: backend services, not tooling", "the core language", "Go concurrency", "AI suggestion", "outcome for Working", "project for Novice"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("draft page does not show %q", want)
 		}
@@ -120,7 +145,8 @@ func TestSuggestedPlanIsADraftUntilAccepted(t *testing.T) {
 		t.Fatal("a suggested plan became active without being accepted")
 	}
 
-	if status, _ := a.post("/draft/accept", nil); status != http.StatusOK {
+	status, body = a.post("/draft", accept)
+	if status != http.StatusOK {
 		t.Fatalf("accept status = %d, want 200", status)
 	}
 	plan, err := a.store.ActivePlan(ctx, a.user.ID)
@@ -129,6 +155,60 @@ func TestSuggestedPlanIsADraftUntilAccepted(t *testing.T) {
 	}
 	if len(plan.Requirements) != 2 || plan.Source != learning.SourceAI {
 		t.Errorf("active plan = %+v, want 2 requirements from the AI", plan)
+	}
+	// The roadmap opens on the first milestone, not the whole gap.
+	for _, want := range []string{"Current step", "outcome for Novice", "project for Novice", "I've reached Novice"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("roadmap does not show %q", want)
+		}
+	}
+}
+
+func TestUnclearGoalIsAskedAboutOnce(t *testing.T) {
+	a := newApp(t)
+	ctx := context.Background()
+	question := &learning.Question{Text: "Which role do you mean?", Options: []learning.Option{
+		{Title: "ML engineer", Detail: "ships models"},
+		{Title: "Research engineer", Detail: "runs experiments"},
+	}}
+	a.advisor.proposal = learning.Proposal{Question: question}
+
+	status, body := a.post("/goal", goalForm("suggest"))
+	if status != http.StatusOK {
+		t.Fatalf("status = %d, want 200", status)
+	}
+	for _, want := range []string{"Which role do you mean?", "ML engineer", "runs experiments", "Go backend developer"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("goal page does not show %q", want)
+		}
+	}
+	if _, err := a.store.DraftPlan(ctx, a.user.ID); err == nil {
+		t.Fatal("a question left a draft behind")
+	}
+
+	a.advisor.proposal = learning.Proposal{Suggestions: []learning.Suggestion{
+		{SkillID: golang, Target: learning.Novice, Milestones: described(learning.Novice)},
+	}}
+	form := goalForm("suggest")
+	form.Set("option", "ML engineer: ships models")
+	a.post("/goal", form)
+	if got := a.advisor.last.Clarification; got != "ML engineer: ships models" {
+		t.Errorf("advisor was given clarification %q, want the picked option", got)
+	}
+	if _, err := a.store.DraftPlan(ctx, a.user.ID); err != nil {
+		t.Errorf("no draft after the question was answered: %v", err)
+	}
+
+	// An answer in the person's own words wins over the picked option, and a
+	// second question is not accepted as an answer.
+	a.advisor.proposal = learning.Proposal{Question: question}
+	form.Set("own", "Applied ML on mobile")
+	status, body = a.post("/goal", form)
+	if got := a.advisor.last.Clarification; got != "Applied ML on mobile" {
+		t.Errorf("advisor was given clarification %q, want the person's own words", got)
+	}
+	if status != http.StatusServiceUnavailable || !strings.Contains(body, "The AI planner didn't answer") {
+		t.Errorf("a second question gave status %d; want the failure page", status)
 	}
 }
 
@@ -144,21 +224,21 @@ func TestAdvisorFailureKeepsThePlanAndOffersAWayForward(t *testing.T) {
 		{
 			name:      "temporary failure can be retried",
 			err:       fmt.Errorf("%w: timeout", learning.ErrAdvisorTemporary),
-			wantText:  "The AI didn't respond",
+			wantText:  "The AI planner didn't answer",
 			wantRetry: true,
 			wantCalls: 1,
 		},
 		{
 			name:      "permanent failure cannot",
 			err:       fmt.Errorf("%w: no key", learning.ErrAdvisorUnavailable),
-			wantText:  "AI suggestions are unavailable",
+			wantText:  "AI planning isn't available",
 			wantRetry: false,
 			wantCalls: 1,
 		},
 		{
 			name:      "rejected output is asked for again, then treated as temporary",
 			proposal:  learning.Proposal{Suggestions: []learning.Suggestion{{SkillID: 4242, Target: learning.Working}}},
-			wantText:  "The AI didn't respond",
+			wantText:  "The AI planner didn't answer",
 			wantRetry: true,
 			wantCalls: 2,
 		},
@@ -169,8 +249,8 @@ func TestAdvisorFailureKeepsThePlanAndOffersAWayForward(t *testing.T) {
 			ctx := context.Background()
 
 			a.post("/goal", goalForm("manual"))
-			a.post("/draft/skills", url.Values{"name": {"Docker"}, "target": {"2"}})
-			a.post("/draft/accept", nil)
+			a.post("/draft", addStep("Docker", "2"))
+			a.post("/draft", accept)
 
 			a.advisor.err = tt.err
 			a.advisor.proposal = tt.proposal
@@ -187,7 +267,7 @@ func TestAdvisorFailureKeepsThePlanAndOffersAWayForward(t *testing.T) {
 			if got := strings.Contains(body, "Try again"); got != tt.wantRetry {
 				t.Errorf("offers Try again = %v, want %v", got, tt.wantRetry)
 			}
-			for _, want := range []string{"Build it myself", "Your current plan is unchanged", "Something else entirely"} {
+			for _, want := range []string{"Plan it myself", "current roadmap is untouched", "Something else entirely"} {
 				if !strings.Contains(body, want) {
 					t.Errorf("page does not show %q", want)
 				}
@@ -210,40 +290,106 @@ func TestAdvisorFailureKeepsThePlanAndOffersAWayForward(t *testing.T) {
 	}
 }
 
-func TestReachingATargetRaisesTheProfileLevel(t *testing.T) {
+func TestReviewFormSavesEveryRowWhateverButtonIsPressed(t *testing.T) {
 	a := newApp(t)
+	ctx := context.Background()
+	a.advisor.proposal = learning.Proposal{Suggestions: []learning.Suggestion{
+		{SkillID: golang, Target: learning.Proficient, Milestones: described(learning.Novice, learning.Working, learning.Proficient)},
+	}}
+	a.post("/goal", goalForm("suggest"))
+	a.post("/draft", addStep("Docker", "2"))
+
+	// One submit: Docker first with an outcome, Golang lowered, then accept.
+	a.post("/draft", url.Values{
+		"action":                         {"accept"},
+		"skill":                          {fmt.Sprint(docker), fmt.Sprint(golang)},
+		fmt.Sprintf("target_%d", docker): {"1"},
+		fmt.Sprintf("done_%d", docker):   {" run a container "},
+		fmt.Sprintf("target_%d", golang): {"2"},
+		"new_name":                       {"Kubernetes"},
+		"new_target":                     {"1"},
+	})
+
+	plan, err := a.store.ActivePlan(ctx, a.user.ID)
+	if err != nil {
+		t.Fatalf("ActivePlan: %v", err)
+	}
+	if len(plan.Requirements) != 3 {
+		t.Fatalf("plan has %d requirements, want Docker, Golang and Kubernetes", len(plan.Requirements))
+	}
+	first, second := plan.Requirements[0], plan.Requirements[1]
+	if first.SkillID != docker || first.Target != learning.Novice {
+		t.Errorf("first requirement = %+v, want Docker at Novice", first)
+	}
+	if got := first.Milestone(learning.Novice).DoneWhen; got != "run a container" {
+		t.Errorf("Docker outcome = %q, want the one typed in", got)
+	}
+	if second.SkillID != golang || second.Target != learning.Working || len(second.Milestones) != 2 {
+		t.Errorf("second requirement = %+v, want Golang at Working with two milestones", second)
+	}
+
+	// An empty roadmap cannot be accepted.
+	a.post("/goal", goalForm("manual"))
+	a.post("/draft", accept)
+	if active, _ := a.store.ActivePlan(ctx, a.user.ID); len(active.Requirements) != 3 {
+		t.Error("an empty draft replaced the roadmap")
+	}
+}
+
+func TestReachingAMilestoneRaisesTheProfileLevelOneStep(t *testing.T) {
+	a := newApp(t)
+	reach := func(skill int64, level string) (int, string) {
+		return a.post(fmt.Sprintf("/path/%d/reach", skill), url.Values{"level": {level}})
+	}
 
 	a.post("/goal", goalForm("manual"))
-	a.post("/draft/skills", url.Values{"name": {"golang"}, "target": {"2"}})
-	a.post("/draft/skills", url.Values{"name": {"Docker"}, "target": {"1"}})
-	a.post("/draft/accept", nil)
+	a.post("/draft", addStep("golang", "2"))
+	a.post("/draft", addStep("Docker", "1"))
+	a.post("/draft", accept)
 
-	_, body := a.post(fmt.Sprintf("/path/%d/reach", golang), nil)
-	if got := a.level(golang); got != learning.Working {
-		t.Fatalf("Golang level = %v, want Working", got)
+	_, body := reach(golang, "1")
+	if got := a.level(golang); got != learning.Novice {
+		t.Fatalf("Golang level = %v, want Novice after the first milestone", got)
 	}
-	if !strings.Contains(body, "1 of 2") {
-		t.Error("path does not show 1 of 2 requirements met")
+	if !strings.Contains(body, "0 of 2 steps") || !strings.Contains(body, "I've reached Working") {
+		t.Error("the step is not shown as still open with Working next")
+	}
+	// Sending the same milestone twice changes nothing.
+	reach(golang, "1")
+	if got := a.level(golang); got != learning.Novice {
+		t.Fatalf("Golang level = %v after a repeated submit, want Novice", got)
+	}
+	// Nor does a level beyond the target.
+	reach(golang, "4")
+	if got := a.level(golang); got != learning.Novice {
+		t.Fatalf("Golang level = %v after asking for more than the target, want Novice", got)
+	}
+	_, body = reach(golang, "2")
+	if !strings.Contains(body, "1 of 2 steps") {
+		t.Error("roadmap does not show 1 of 2 steps reached")
 	}
 
 	// A plan that asks for more reopens the step; nothing stays "done".
 	a.post("/draft/edit", nil)
-	a.post(fmt.Sprintf("/draft/skills/%d", golang), url.Values{"target": {"3"}})
-	_, body = a.post("/draft/accept", nil)
-	if !strings.Contains(body, "0 of 2") {
+	_, body = a.post("/draft", url.Values{
+		"action": {"accept"}, "skill": {fmt.Sprint(golang)}, fmt.Sprintf("target_%d", golang): {"3"},
+	})
+	if !strings.Contains(body, "0 of 2 steps") || !strings.Contains(body, "I've reached Proficient") {
 		t.Error("raising the target did not reopen the step")
 	}
-	if !strings.Contains(body, "Working → Proficient") {
-		t.Error("the reopened step does not show Working → Proficient")
-	}
 
-	// Reaching a target never lowers a level that is already higher.
+	// Reaching a milestone never lowers a level that is already higher.
 	if err := a.store.SetLevel(context.Background(), a.user.ID, docker, learning.Expert); err != nil {
 		t.Fatalf("SetLevel: %v", err)
 	}
-	a.post(fmt.Sprintf("/path/%d/reach", docker), nil)
+	reach(docker, "1")
 	if got := a.level(docker); got != learning.Expert {
 		t.Errorf("Docker level = %v, want Expert kept", got)
+	}
+
+	_, body = reach(golang, "3")
+	if !strings.Contains(body, "Goal reached") {
+		t.Error("the roadmap does not celebrate a reached goal")
 	}
 }
 
@@ -259,8 +405,9 @@ func TestBadInput(t *testing.T) {
 		{"goal with unknown kind", "/goal", url.Values{"kind": {"hobby"}, "text": {"x"}}, http.StatusBadRequest},
 		{"skill with level out of range", "/skills", url.Values{"name": {"Golang"}, "level": {"7"}}, http.StatusBadRequest},
 		{"skill with negative years", "/skills", url.Values{"name": {"Golang"}, "level": {"2"}, "years": {"-1"}}, http.StatusBadRequest},
-		{"accept without a draft", "/draft/accept", nil, http.StatusNotFound},
-		{"reach without a plan", "/path/52/reach", nil, http.StatusNotFound},
+		{"accept without a draft", "/draft", accept, http.StatusNotFound},
+		{"reach without a level", "/path/52/reach", nil, http.StatusNotFound},
+		{"reach without a plan", "/path/52/reach", url.Values{"level": {"1"}}, http.StatusNotFound},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -335,7 +482,7 @@ func TestPendingDraftIsLinkedFromOtherPages(t *testing.T) {
 	}
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(resp.Body)
-	if !strings.Contains(string(body), "You have a draft plan waiting") {
+	if !strings.Contains(string(body), "You have a draft roadmap waiting") {
 		t.Error("the profile page does not point to the waiting draft")
 	}
 }

@@ -3,6 +3,7 @@ package web
 import (
 	"html/template"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -26,20 +27,68 @@ func newBase(r *http.Request, u *learning.User) base {
 // requirementRow is one requirement as a page shows it.
 type requirementRow struct {
 	learning.Assessment
-	Skill learning.Skill
-	First bool
-	Last  bool
-	Next  bool
+	Skill  learning.Skill
+	Number int
+	First  bool
+	Last   bool
+	// IsCurrent marks the first requirement that is not yet met.
+	IsCurrent bool
 }
 
-// CurrentPercent and TargetPercent place levels on the gap chart.
-func (r requirementRow) CurrentPercent() int { return percent(r.Current) }
-func (r requirementRow) TargetPercent() int  { return percent(r.Target) }
-
-func percent(l learning.Level) int {
-	return int(l) * 100 / int(learning.Expert)
+// State is "done", "current" or "next", as the roadmap draws the step.
+func (r requirementRow) State() string {
+	switch {
+	case r.Met():
+		return "done"
+	case r.IsCurrent:
+		return "current"
+	default:
+		return "next"
+	}
 }
 
+// milestoneView is a milestone with its place relative to the person's level.
+type milestoneView struct {
+	learning.Milestone
+	// State is "reached", "now" or "next".
+	State string
+}
+
+// Steps returns the requirement's milestones from Novice to its target.
+func (r requirementRow) Steps() []milestoneView {
+	path := r.Path()
+	out := make([]milestoneView, len(path))
+	for i, m := range path {
+		state := "next"
+		switch {
+		case m.Level <= r.Current:
+			state = "reached"
+		case m.Level == r.NextLevel():
+			state = "now"
+		}
+		out[i] = milestoneView{Milestone: m, State: state}
+	}
+	return out
+}
+
+// Focus is the milestone the person is working on.
+func (r requirementRow) Focus() learning.Milestone {
+	return r.Milestone(r.NextLevel())
+}
+
+// Described reports whether the plan says how to learn this skill, which a
+// plan written by hand does not.
+func (r requirementRow) Described() bool {
+	return slices.ContainsFunc(r.Milestones, func(m learning.Milestone) bool { return len(m.Activities) > 0 })
+}
+
+// DoneWhen is the outcome at the target level, the one a manual step may set.
+func (r requirementRow) DoneWhen() string {
+	return r.Milestone(r.Target).DoneWhen
+}
+
+// originLabel names where a skill came from when that is worth saying:
+// taxonomy skills are the norm and carry no label.
 func originLabel(o learning.Origin) string {
 	switch o {
 	case learning.OriginAI:
@@ -47,8 +96,26 @@ func originLabel(o learning.Origin) string {
 	case learning.OriginUser:
 		return "User-added"
 	default:
-		return "Taxonomy"
+		return ""
 	}
+}
+
+func activityLabel(k learning.ActivityKind) string {
+	switch k {
+	case learning.ActivityBuild:
+		return "Build"
+	case learning.ActivityPractise:
+		return "Practise"
+	default:
+		return "Read"
+	}
+}
+
+func initial(name string) string {
+	for _, r := range name {
+		return strings.ToUpper(string(r))
+	}
+	return "?"
 }
 
 func requirementRows(reqs []learning.Requirement, c *learning.Catalog, levels map[int64]learning.Level) []requirementRow {
@@ -61,12 +128,22 @@ func requirementRows(reqs []learning.Requirement, c *learning.Catalog, levels ma
 		rows[i] = requirementRow{
 			Assessment: a,
 			Skill:      skill,
+			Number:     i + 1,
 			First:      i == 0,
 			Last:       i == len(assessed)-1,
-			Next:       hasNext && a.SkillID == next.SkillID,
+			IsCurrent:  hasNext && a.SkillID == next.SkillID,
 		}
 	}
 	return rows
+}
+
+// milestoneCount is the number of level steps a plan asks for in total.
+func milestoneCount(reqs []learning.Requirement) int {
+	n := 0
+	for _, r := range reqs {
+		n += int(r.Target)
+	}
+	return n
 }
 
 func levelsOf(profile []learning.ProfileSkill) map[int64]learning.Level {
@@ -113,6 +190,8 @@ func levelPick(name string, selected learning.Level) levelPicker {
 }
 
 var templateFuncs = template.FuncMap{
-	"levelPick":   levelPick,
-	"originLabel": originLabel,
+	"levelPick":     levelPick,
+	"originLabel":   originLabel,
+	"activityLabel": activityLabel,
+	"initial":       initial,
 }

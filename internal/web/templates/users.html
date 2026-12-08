@@ -1,21 +1,31 @@
-{{define "title"}}Profiles · Skillpath{{end}}
 {{define "content"}}
-<h1>Profiles</h1>
-{{if .Users}}
-<ul class="cards">
-  {{range .Users}}
-  <li><a href="/users/{{.ID}}">{{.Name}}</a></li>
-  {{end}}
-</ul>
-{{else}}
-<p class="muted">No profiles yet. Create one to start.</p>
-{{end}}
+<div class="column narrow-top">
+  <header class="page-head">
+    <h1>Who's learning?</h1>
+    <p class="lead">Pick a profile to continue, or start a new one.</p>
+  </header>
 
-<section class="panel">
-  <h2>New profile</h2>
-  <form method="post" action="/users" class="inline">
-    <label>Name <input name="name" required maxlength="80" autofocus></label>
-    <button class="primary">Create profile</button>
+  {{if .Users}}
+  <ul class="profile-cards">
+    {{range .Users}}
+    <li>
+      <a class="profile-card" href="/users/{{.ID}}{{if .Goal}}/path{{end}}">
+        <span class="avatar large">{{initial .Name}}</span>
+        <span class="profile-name">{{.Name}}</span>
+        <span class="profile-goal">{{if .Goal}}{{.Goal}}{{else}}No goal yet{{end}}</span>
+        {{if .Goal}}
+        <span class="bar" role="img" aria-label="{{.Progress.Met}} of {{.Progress.Total}} steps reached"><span style="width: {{.Percent}}%"></span></span>
+        <span class="profile-count">{{.Progress.Met}} of {{.Progress.Total}} steps</span>
+        {{end}}
+      </a>
+    </li>
+    {{end}}
+  </ul>
+  {{end}}
+
+  <form method="post" action="/users" class="add-row">
+    <input class="field" name="name" required maxlength="80" placeholder="Name for a new profile" aria-label="Name for a new profile">
+    <button class="button primary">{{template "icon-plus"}}Create profile</button>
   </form>
-</section>
+</div>
 {{end}}

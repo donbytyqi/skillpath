@@ -1,37 +1,77 @@
 {{define "title"}}{{.User.Name}} · Goal{{end}}
+{{define "tab"}}goal{{end}}
 {{define "content"}}
-<h1>Goal</h1>
+<div class="column narrow">
+  <header class="page-head">
+    <h1>Where do you want to go?</h1>
+    {{if .HasPlan}}<p class="lead">A new goal starts as a draft. Your current roadmap stays until you accept it.</p>{{end}}
+  </header>
 
-{{with .Failure}}
-<section class="alert" role="alert">
-  {{if .Retryable}}
-  <h2>The AI didn't respond</h2>
-  <p>The AI service didn't answer in time or returned an error, even after a retry.{{if $.HasPlan}} Your current plan is unchanged.{{end}} You can try again, or build the plan yourself.</p>
-  {{else}}
-  <h2>AI suggestions are unavailable</h2>
-  <p>The AI service is not configured or rejected the request, so trying again won't help.{{if $.HasPlan}} Your current plan is unchanged.{{end}} You can still build the plan yourself.</p>
-  {{end}}
-</section>
-{{end}}
-
-<section class="panel">
-  {{if .HasPlan}}<p class="muted">Setting a new goal creates a draft. Your current plan stays as it is until you accept the draft.</p>{{end}}
-  <form method="post" action="/users/{{.User.ID}}/goal" data-busy>
-    <fieldset>
-      <legend>What are you working towards?</legend>
-      <label><input type="radio" name="kind" value="role" {{if or (eq .Goal.Kind "role") (not .Goal.Kind)}}checked{{end}}> A role</label>
-      <label><input type="radio" name="kind" value="project" {{if eq .Goal.Kind "project"}}checked{{end}}> A project</label>
-      <label><input type="radio" name="kind" value="stack" {{if eq .Goal.Kind "stack"}}checked{{end}}> A new stack</label>
-    </fieldset>
-    <label>Describe it
-      <textarea name="text" rows="3" required maxlength="2000" placeholder="Go backend developer building REST services">{{.Goal.Text}}</textarea>
-    </label>
-    <div class="actions">
-      {{if not (and .Failure (not .Failure.Retryable))}}
-      <button class="primary" name="action" value="suggest" data-busy-label="Asking the AI…">{{if .Failure}}Try again{{else}}Suggest a plan{{end}}</button>
-      {{end}}
-      <button name="action" value="manual">Build it myself</button>
+  <form method="post" action="/users/{{.User.ID}}/goal" data-busy class="stack">
+    <div class="segmented" role="radiogroup" aria-label="Kind of goal">
+      <label><input type="radio" name="kind" value="role" {{if or (eq .Goal.Kind "role") (not .Goal.Kind)}}checked{{end}}><span>A role</span></label>
+      <label><input type="radio" name="kind" value="project" {{if eq .Goal.Kind "project"}}checked{{end}}><span>A project</span></label>
+      <label><input type="radio" name="kind" value="stack" {{if eq .Goal.Kind "stack"}}checked{{end}}><span>A stack</span></label>
     </div>
+    <textarea class="goal-text" name="text" rows="2" required maxlength="2000" placeholder="Go backend developer building REST services" aria-label="Your goal">{{.Goal.Text}}</textarea>
+
+    {{with .Question}}
+    <section class="card focus question" data-busy-hide>
+      <h2 class="state-title"><span class="badge accent">{{template "icon-star"}}</span>{{.Text}}</h2>
+      <div class="options">
+        {{range $i, $o := .Options}}
+        <label class="option">
+          <input type="radio" name="option" value="{{$o.Title}}{{if $o.Detail}}: {{$o.Detail}}{{end}}" {{if eq $i 0}}checked{{end}}>
+          <span class="option-title">{{$o.Title}}</span>
+          <span class="option-detail">{{$o.Detail}}</span>
+        </label>
+        {{end}}
+      </div>
+      <input class="field" name="own" maxlength="2000" placeholder="Or describe it in your own words" aria-label="Your own answer">
+    </section>
+    {{end}}
+
+    {{with .Failure}}
+    {{if $.Clarification}}<input type="hidden" name="own" value="{{$.Clarification}}">{{end}}
+    <section class="card state" role="alert" data-busy-hide>
+      {{if .Retryable}}
+      <span class="badge warn">{{template "icon-cloud-off"}}</span>
+      <div>
+        <h2 class="state-title">The AI planner didn't answer</h2>
+        <p class="muted">Nothing was changed{{if $.HasPlan}}: your current roadmap is untouched{{end}}. This is usually temporary.</p>
+        <div class="actions">
+          <button class="button primary" name="action" value="suggest" data-busy-label="Building…">{{template "icon-retry"}}Try again</button>
+          <button class="button" name="action" value="manual">Plan it myself</button>
+        </div>
+      </div>
+      {{else}}
+      <span class="badge danger">{{template "icon-alert"}}</span>
+      <div>
+        <h2 class="state-title">AI planning isn't available</h2>
+        <p class="muted">Trying again won't help right now{{if $.HasPlan}}. Your current roadmap is untouched{{end}}. You can still build a roadmap by hand.</p>
+        <div class="actions">
+          <button class="button primary" name="action" value="manual">Plan it myself</button>
+        </div>
+      </div>
+      {{end}}
+    </section>
+    {{end}}
+
+    <section class="card state" data-busy-show hidden>
+      <span class="badge accent"><span class="spinner"></span></span>
+      <div>
+        <h2 class="state-title">Building your roadmap</h2>
+        <p class="muted">Working out the skills, milestones and how to learn them. This takes about 20 seconds.</p>
+        <div class="skeleton"><i></i><i></i><i></i></div>
+      </div>
+    </section>
+
+    {{if not .Failure}}
+    <div class="actions">
+      <button class="button primary" name="action" value="suggest" data-busy-label="Building…">{{template "icon-star"}}Build my roadmap</button>
+      <button class="link" name="action" value="manual">or plan it myself</button>
+    </div>
+    {{end}}
   </form>
-</section>
+</div>
 {{end}}

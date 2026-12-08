@@ -1,77 +1,69 @@
-{{define "title"}}{{.User.Name}} · Review plan{{end}}
+{{define "title"}}{{.User.Name}} · Review roadmap{{end}}
+{{define "tab"}}goal{{end}}
 {{define "content"}}
-<h1>Review plan</h1>
-<p><span class="tag">{{.Plan.Goal.Kind}}</span> {{.Plan.Goal.Text}}</p>
+<form method="post" action="/users/{{.User.ID}}/draft" class="review">
+  <div class="column">
+    {{/* Pressing Enter in a field submits with the form's first button. */}}
+    <button class="visually-hidden" name="action" value="save" tabindex="-1">Save changes</button>
 
-<section class="panel summary">
-  <p>
-    <strong>{{.Progress.Total}}</strong> skills required ·
-    <strong>{{.Progress.Met}}</strong> already met ·
-    <strong>{{.AISuggested}}</strong> AI suggestions outside the taxonomy
-    {{if eq .Plan.Source "ai"}}<span class="badge ai">Drafted by AI</span>{{else}}<span class="badge user">Built by you</span>{{end}}
-  </p>
-  <p class="muted">This is a draft. Nothing changes until you accept it.</p>
-  <div class="actions">
-    <form method="post" action="/users/{{.User.ID}}/draft/accept"><button class="primary">Accept plan</button></form>
-    <form method="post" action="/users/{{.User.ID}}/draft/discard"><button>Discard</button></form>
+    <header class="page-head">
+      <p class="eyebrow">{{if eq .Plan.Source "ai"}}Draft roadmap{{else}}Manual roadmap{{end}}</p>
+      <h1>{{.Plan.Goal.Text}}</h1>
+      <p class="lead">{{if .Plan.Interpretation}}Planned for: {{.Plan.Interpretation}}. Adjust anything, then accept.{{else}}Add the skills you want to learn, set a target for each and put them in order.{{end}}</p>
+    </header>
+
+    <ol class="rows">
+      {{range .Rows}}
+      <li class="row draft-step">
+        <input type="hidden" name="skill" value="{{.Skill.ID}}">
+        <div class="draft-row">
+          <span class="move">
+            <button class="icon-button" name="action" value="up-{{.Skill.ID}}" aria-label="Move {{.Skill.Name}} up" {{if .First}}disabled{{end}}>{{template "icon-up"}}</button>
+            <button class="icon-button" name="action" value="down-{{.Skill.ID}}" aria-label="Move {{.Skill.Name}} down" {{if .Last}}disabled{{end}}>{{template "icon-down"}}</button>
+          </span>
+          <span class="number">{{.Number}}</span>
+          <span class="row-name">{{.Skill.Name}} {{template "origin" .Skill}}</span>
+          {{if eq .Change "added"}}<span class="chip accent">New</span>
+          {{else if eq .Change "kept"}}<span class="chip">Kept</span>
+          {{else if eq .Change "retargeted"}}<span class="chip warn">Was {{.OldTarget}}</span>{{end}}
+          <span class="muted small">{{.Current}} →</span>
+          {{template "levels" (levelPick (printf "target_%d" .Skill.ID) .Target)}}
+          <button class="icon-button" name="action" value="remove-{{.Skill.ID}}" aria-label="Remove {{.Skill.Name}}">{{template "icon-x"}}</button>
+        </div>
+        {{if .Described}}
+        <details class="draft-detail">
+          <summary>Milestones and how to learn{{template "icon-chevron"}}</summary>
+          {{if .Reason}}<p class="muted">{{.Reason}}</p>{{end}}
+          {{if .TransferNote}}<p class="transfer"><b>Carries over</b> {{.TransferNote}}</p>{{end}}
+          {{template "milestones" .}}
+        </details>
+        {{else if not .Met}}
+        <input class="field done-when" name="done_{{.Skill.ID}}" value="{{.DoneWhen}}" maxlength="2000" placeholder="Done when… (optional)" aria-label="Completion criteria for {{.Skill.Name}}">
+        {{end}}
+      </li>
+      {{end}}
+      <li class="add-row in-list">
+        <label class="field with-icon">{{template "icon-search"}}<input name="new_name" list="catalog" maxlength="80" placeholder="Add a skill" aria-label="Skill to add"></label>
+        {{template "levels" (levelPick "new_target" 2)}}
+        <button class="button" name="action" value="save">{{template "icon-plus"}}Add step</button>
+      </li>
+    </ol>
+    {{template "catalog" .Catalog}}
+
+    {{if .Dropped}}
+    <p class="dropped">No longer on the roadmap: {{range $i, $s := .Dropped}}{{if $i}}, {{end}}{{$s.Name}}{{end}}.</p>
+    {{end}}
   </div>
-</section>
 
-{{if .ReplacesPlan}}
-<section class="panel">
-  <h2>Compared with your current plan</h2>
-  <table>
-    <thead><tr><th>Skill</th><th>Change</th><th>Target</th></tr></thead>
-    <tbody>
-    {{range .Changes}}
-    <tr class="change-{{.Kind}}">
-      <td>{{.Skill.Name}}</td>
-      <td>{{if eq .Kind "kept"}}Kept{{else if eq .Kind "retargeted"}}Target changed{{else if eq .Kind "added"}}New{{else}}Dropped{{end}}</td>
-      <td>{{if eq .Kind "retargeted"}}{{.OldTarget}} → {{.NewTarget}}{{else if eq .Kind "dropped"}}<s>{{.OldTarget}}</s>{{else}}{{.NewTarget}}{{end}}</td>
-    </tr>
-    {{end}}
-    </tbody>
-  </table>
-</section>
-{{end}}
-
-<section class="panel">
-  <h2>Skills in this plan</h2>
-  {{if .Rows}}
-  <ol class="steps">
-    {{range .Rows}}
-    <li class="step {{if .Met}}met{{end}}">
-      <div class="step-head">
-        <h3>{{.Skill.Name}} {{template "origin" .Skill}}</h3>
-        <span class="level">{{if .Met}}Already met at {{.Current}}{{else}}{{.Current}} → {{.Target}}{{end}}</span>
-      </div>
-      {{with .Reason}}<p>{{.}}</p>{{end}}
-      {{with .TransferNote}}<p class="note">May help: {{.}} <span class="muted">(your levels were not changed)</span></p>{{end}}
-      <form method="post" action="/users/{{$.User.ID}}/draft/skills/{{.Skill.ID}}" class="inline">
-        <label>Target {{template "levels" (levelPick "target" .Target)}}</label>
-        <label class="grow">Done when <input name="done_when" value="{{.DoneWhen}}" maxlength="2000" placeholder="How you will know you got there"></label>
-        <button>Update</button>
-      </form>
-      <div class="actions">
-        <form method="post" action="/users/{{$.User.ID}}/draft/skills/{{.Skill.ID}}/move">
-          <button name="direction" value="up" {{if .First}}disabled{{end}} aria-label="Move {{.Skill.Name}} up">↑</button>
-          <button name="direction" value="down" {{if .Last}}disabled{{end}} aria-label="Move {{.Skill.Name}} down">↓</button>
-        </form>
-        <form method="post" action="/users/{{$.User.ID}}/draft/skills/{{.Skill.ID}}/remove"><button class="quiet">Remove</button></form>
-      </div>
-    </li>
-    {{end}}
-  </ol>
-  {{else}}
-  <p class="muted">No skills yet. Add the ones this goal needs, in the order you want to learn them.</p>
-  {{end}}
-
-  <h3>Add a skill</h3>
-  <form method="post" action="/users/{{.User.ID}}/draft/skills" class="inline">
-    <label>Skill <input name="name" list="catalog" required maxlength="80" placeholder="Search or type a new one"></label>
-    <label>Target {{template "levels" (levelPick "target" 2)}}</label>
-    <button>Add skill</button>
-  </form>
-  {{template "catalog" .Catalog}}
-</section>
+  <div class="accept-bar">
+    <div class="column bar-inner">
+      <span class="muted">{{len .Rows}} {{if eq (len .Rows) 1}}step{{else}}steps{{end}} · {{.Milestones}} {{if eq .Milestones 1}}milestone{{else}}milestones{{end}}{{if .ReplacesPlan}} · replaces your current roadmap{{end}}</span>
+      <span class="actions">
+        <button class="button" name="action" value="discard" formnovalidate>Discard</button>
+        <button class="button" name="action" value="save">Save changes</button>
+        <button class="button primary" name="action" value="accept">{{template "icon-check"}}Accept roadmap</button>
+      </span>
+    </div>
+  </div>
+</form>
 {{end}}

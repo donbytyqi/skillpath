@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -19,10 +20,43 @@ func (s *Server) listUsers(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	cards := make([]userCard, len(users))
+	for i, u := range users {
+		if cards[i], err = s.userCard(r.Context(), u); err != nil {
+			return err
+		}
+	}
 	return s.render(w, http.StatusOK, "users", struct {
 		base
-		Users []learning.User
-	}{newBase(r, nil), users})
+		Users []userCard
+	}{newBase(r, nil), cards})
+}
+
+// userCard is a profile as the start page shows it.
+type userCard struct {
+	learning.User
+	Goal     string
+	Progress learning.Progress
+	Percent  int
+}
+
+func (s *Server) userCard(ctx context.Context, u learning.User) (userCard, error) {
+	card := userCard{User: u}
+	plan, err := s.store.ActivePlan(ctx, u.ID)
+	if errors.Is(err, learning.ErrNotFound) {
+		return card, nil
+	}
+	if err != nil {
+		return userCard{}, err
+	}
+	profile, err := s.store.Profile(ctx, u.ID)
+	if err != nil {
+		return userCard{}, err
+	}
+	card.Goal = plan.Goal.Text
+	card.Progress = learning.Summarize(learning.Assess(plan.Requirements, levelsOf(profile)))
+	card.Percent = percentOf(card.Progress)
+	return card, nil
 }
 
 func (s *Server) createUser(w http.ResponseWriter, r *http.Request) error {
@@ -47,10 +81,6 @@ func (s *Server) showProfile(w http.ResponseWriter, r *http.Request, u learning.
 	if err != nil {
 		return err
 	}
-	plan, err := s.store.ActivePlan(ctx, u.ID)
-	if err != nil && !errors.Is(err, learning.ErrNotFound) {
-		return err
-	}
 	b, err := s.userBase(r, u)
 	if err != nil {
 		return err
@@ -59,8 +89,7 @@ func (s *Server) showProfile(w http.ResponseWriter, r *http.Request, u learning.
 		base
 		Profile []learning.ProfileSkill
 		Catalog []learning.Skill
-		Goal    learning.Goal
-	}{b, profile, catalog.Skills(), plan.Goal})
+	}{b, profile, catalog.Skills()})
 }
 
 func (s *Server) saveBackground(w http.ResponseWriter, r *http.Request, u learning.User) error {
@@ -86,7 +115,7 @@ func (s *Server) saveProfileSkill(w http.ResponseWriter, r *http.Request, u lear
 			return errBadInput("Years must be a number from 0 to 80.")
 		}
 	}
-	skill, err := s.formSkill(r)
+	skill, err := s.namedSkill(ctx, r.FormValue("skill_id"), formText(r, "name", maxNameLen))
 	if err != nil {
 		return err
 	}
@@ -107,12 +136,11 @@ func (s *Server) removeProfileSkill(w http.ResponseWriter, r *http.Request, u le
 	return redirect(w, r, userPath(u, ""))
 }
 
-// formSkill resolves the skill a form names, by "skill_id" or by "name".
-// A name that is not in the catalog adds a user-added skill.
-func (s *Server) formSkill(r *http.Request) (learning.Skill, error) {
-	ctx := r.Context()
-	if v := r.FormValue("skill_id"); v != "" {
-		id, err := strconv.ParseInt(v, 10, 64)
+// namedSkill resolves a skill given by ID or, failing that, by name. A name
+// that is not in the catalog adds a user-added skill.
+func (s *Server) namedSkill(ctx context.Context, id, name string) (learning.Skill, error) {
+	if id != "" {
+		n, err := strconv.ParseInt(id, 10, 64)
 		if err != nil {
 			return learning.Skill{}, errBadInput("Unknown skill.")
 		}
@@ -120,13 +148,12 @@ func (s *Server) formSkill(r *http.Request) (learning.Skill, error) {
 		if err != nil {
 			return learning.Skill{}, err
 		}
-		skill, ok := catalog.Skill(id)
+		skill, ok := catalog.Skill(n)
 		if !ok {
 			return learning.Skill{}, errBadInput("Unknown skill.")
 		}
 		return skill, nil
 	}
-	name := formText(r, "name", maxNameLen)
 	if learning.Normalize(name) == "" {
 		return learning.Skill{}, errBadInput("Enter a skill name.")
 	}

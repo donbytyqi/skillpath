@@ -17,6 +17,10 @@ import (
 //go:embed schema.sql
 var schema string
 
+// schemaVersion is stored in the database's user_version. Version 2 gave
+// plans an interpretation and requirements their milestones.
+const schemaVersion = 2
+
 // firstCustomID keeps skills added at run time clear of taxonomy IDs.
 const firstCustomID = 100000
 
@@ -32,11 +36,32 @@ func Open(ctx context.Context, path string) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("opening database: %w", err)
 	}
-	if _, err := db.ExecContext(ctx, schema); err != nil {
+	if err := migrate(ctx, db); err != nil {
 		db.Close()
-		return nil, fmt.Errorf("creating schema: %w", err)
+		return nil, err
 	}
 	return &Store{db: db}, nil
+}
+
+// migrate creates the tables. A database from an older version loses its
+// plans, which can be drawn up again; people and their skills are kept.
+func migrate(ctx context.Context, db *sql.DB) error {
+	var version int
+	if err := db.QueryRowContext(ctx, `PRAGMA user_version`).Scan(&version); err != nil {
+		return fmt.Errorf("reading schema version: %w", err)
+	}
+	if version < schemaVersion {
+		if _, err := db.ExecContext(ctx, `DROP TABLE IF EXISTS requirements; DROP TABLE IF EXISTS plans`); err != nil {
+			return fmt.Errorf("dropping old plan tables: %w", err)
+		}
+	}
+	if _, err := db.ExecContext(ctx, schema); err != nil {
+		return fmt.Errorf("creating schema: %w", err)
+	}
+	if _, err := db.ExecContext(ctx, fmt.Sprintf(`PRAGMA user_version = %d`, schemaVersion)); err != nil {
+		return fmt.Errorf("recording schema version: %w", err)
+	}
+	return nil
 }
 
 // Close releases the database.

@@ -1,6 +1,6 @@
 # Skillpath
 
-Skillpath turns a skill profile and a goal into a learning path. You record what you know, describe where you want to get to, and get an ordered list of skills to reach, each with a target level. An LLM drafts the plan; you review and correct it; the application tracks your progress from then on.
+Skillpath turns a skill profile and a goal into a learning roadmap. You record what you know, describe where you want to get to, and get an ordered list of skills to reach. Each skill is split into one milestone per level, with a way to tell you got there and concrete things to build, practise and read. An LLM drafts the roadmap; you review and correct it; the application tracks your progress from then on.
 
 Built for the Proxify hackathon challenge "Go beyond your stack" (brief in [CHALLENGE.md](CHALLENGE.md)).
 
@@ -23,7 +23,7 @@ Open http://localhost:8080. Data is stored in `skillpath.db` in the current dire
 | `-addr` | `localhost:8080` | Address to listen on |
 | `-db` | `skillpath.db` | SQLite database file |
 
-Everything except "Suggest a plan" works without an API key. To enable AI suggestions, set a Claude API key before starting:
+Everything except "Build my roadmap" works without an API key. To enable the AI planner, set a Claude API key before starting:
 
 ```
 export ANTHROPIC_API_KEY=...   # never commit this
@@ -38,19 +38,19 @@ Run the tests with `go test ./...`. They need no network and no key.
 
 | Capability | In the app |
 |---|---|
-| Skill profile | Profiles with skills, a level from Novice to Expert, years of experience, a background note and a goal (a role, a project or a new stack) |
-| Gap analysis | The plan review and the gap chart compare your level with the level the goal needs, skill by skill. You can add or remove skills, including ones outside the skill graph |
-| Learning path | An ordered list of steps, each with the level change, why it is there and how you will know you got there |
-| Progress check | "Mark as reached" completes a step, the next step is highlighted, and progress is counted. Changing the goal, the plan or your profile re-derives everything |
-| Agent feature | "Suggest a plan" turns a one-sentence goal into a reviewed draft. The same screen without the AI is a blank list you fill in by hand |
+| Skill profile | **Skills**: your skills with a level from Novice to Expert, years of experience and a background note. **Goal**: a role, a project or a new stack |
+| Gap analysis | The roadmap review shows, skill by skill, your level and the level the goal needs. You can add or remove skills, including ones outside the skill graph, and change targets |
+| Learning path | **Roadmap**: ordered steps. The current step is open and shows its milestones, how you will know you reached the next one, and what to build, practise and read to get there |
+| Progress check | "I've reached Working" completes a milestone and raises that skill in your profile. The next milestone or step opens, progress is counted, and a finished roadmap gets its own screen. Changing the goal, the roadmap or your profile re-derives everything |
+| Agent feature | "Build my roadmap" turns a one-sentence goal into a reviewed draft, asking first when the goal is unclear. The same screen without the AI is a blank list you fill in by hand |
 
 ### How progress works
 
-There is no "done" flag. A requirement is met when your profile level is at or above its target, so the plan and the profile can never disagree. Finish Go at Working, then switch to a goal that needs Proficient, and the step is open again.
+There is no "done" flag. A milestone is reached when your profile level is at or above its level, and a step when it is at or above the target, so the roadmap and the profile can never disagree. Finish Go at Working, then switch to a goal that needs Proficient, and the step is open again with one milestone left.
 
 ### Skill labels
 
-- **Taxonomy**: one of the 100 skills in [skills.json](skills.json), which is used as shipped and never modified.
+- **Taxonomy**: one of the 100 skills in [skills.json](skills.json), which is used as shipped and never modified. These are the norm and carry no label in the UI.
 - **AI suggestion**: a skill the AI proposed that the taxonomy lacks.
 - **User-added**: a skill you typed in.
 
@@ -58,24 +58,27 @@ Names are matched ignoring case, spacing and punctuation, so typing "golang" or 
 
 ## The LLM integration
 
-"Suggest a plan" makes one request to Claude through the Anthropic Go SDK ([internal/advisor](internal/advisor)). This is the only time data leaves your machine: the goal, your background and your skills go to the Anthropic API. It sends the goal, your background, your skills with levels and the catalog as `id: name` lines, and asks for structured JSON matching a schema: an ordered list of requirements, each with a catalog skill ID or a new skill name, a target level, a reason, a "done when" outcome and an optional note on how your experience may help.
+"Build my roadmap" makes one request to Claude through the Anthropic Go SDK ([internal/advisor](internal/advisor)). This is the only time data leaves your machine: the goal, your background and your skills go to the Anthropic API, along with the catalog as `id: name` lines. The answer is structured JSON matching a schema, and is one of two things:
+
+- **A question**, when the goal names different destinations ("ML engineer or AI research engineer") or is too vague to plan for. It comes with two to four options; you pick one or answer in your own words, and the request is made again with your answer.
+- **A roadmap**: how the goal was read ("Planned for: ..."), then an ordered list of requirements. Each has a catalog skill ID or a new skill name, a target level, a reason, an optional note on experience that carries over directly, and one milestone per level you still have to climb. A milestone has a checkable outcome and two or three activities of kind build, practise or read.
 
 The model proposes; Go decides.
 
-- **Validation** ([internal/learning/proposal.go](internal/learning/proposal.go)). Harmless irregularities are normalized: stray whitespace, a "new" skill that already exists in the catalog, a skill listed twice. Anything else rejects the whole answer: an unknown skill ID, a level outside 1 to 4, an unnamed skill, a missing "done when", an empty list or more than 25 items. A proposal is never partially dropped.
-- **Review.** A valid proposal becomes a draft. You can accept it as it is, or first remove skills, add skills, change targets and reorder. Nothing changes until you accept.
-- **No silent changes.** The AI can note that your experience may help with a skill. It never changes a level in your profile.
-- **After acceptance** the plan is stored, and progress, the next step and plan comparison never call the LLM.
+- **Validation** ([internal/learning/proposal.go](internal/learning/proposal.go)). Harmless irregularities are normalized: stray whitespace, a "new" skill that already exists in the catalog, a skill listed twice, milestones out of order. Anything else rejects the whole answer: an unknown skill ID, a level outside 1 to 4, an unnamed skill, a level between yours and the target without a milestone, a milestone without an outcome or activities, an empty list or more than 25 items, or a second question after you already answered one. A proposal is never partially dropped.
+- **Review.** A valid proposal becomes a draft. Every step can be opened to read its milestones and activities before you decide. You can accept it as it is, or first remove skills, add skills, change targets and reorder. Nothing changes until you accept.
+- **No silent changes.** The AI never changes a level in your profile, and a note about your experience is advice only.
+- **After acceptance** the roadmap is stored, and progress, the next step and roadmap comparison never call the LLM.
 
 ### When the LLM call fails
 
 | Failure | Examples | What happens |
 |---|---|---|
-| Temporary | Connection error, timeout, rate limit, server error | Retried once automatically, within an overall limit of 60 seconds. Then a message with **Try again** and **Build it myself** |
-| Permanent | No API key, key rejected, no access to the model, bad request, refusal | Not retried. A message with **Build it myself** only |
-| Unusable answer | Not valid JSON, cut off, fails validation | Asked for once more, then treated as temporary |
+| Temporary | Connection error, timeout, rate limit, server error | Retried once automatically, within an overall limit of two minutes. Then a message with **Try again** and **Plan it myself** |
+| Permanent | No API key, key rejected, no access to the model, bad request, refusal | Not retried. A message with **Plan it myself** only |
+| Unusable answer | Not valid JSON, cut off, fails validation, asks a second question | Asked for once more, then treated as temporary |
 
-In every case your current plan is left untouched and no draft is created. "Build it myself" opens the same review screen empty, where you pick skills, set targets and order the steps by hand.
+In every case your current roadmap is left untouched and no draft is created. "Plan it myself" opens the same review screen empty, where you pick skills, set targets, order the steps and, if you like, write how you will know each one is done.
 
 To see the failures yourself:
 
@@ -96,6 +99,7 @@ internal/learning    domain types and rules, no I/O
 internal/sqlite      the store
 internal/advisor     the Claude client and its failure classification
 internal/web         handlers, templates and static files
+design/skillpath.pen the UI design (Pencil), drawn before the templates were written
 .worklog/README.md   decision log
 CLAUDE.md            instructions for the coding agent
 ```
@@ -104,4 +108,6 @@ CLAUDE.md            instructions for the coding agent
 
 - No login: anyone who can reach the server can open any profile. It is meant to run locally. Form posts from other sites are rejected.
 - One active goal per profile.
-- AI plans are only as good as the model's judgment, which is why they are shown as a draft with reasons and are fully editable.
+- AI roadmaps are only as good as the model's judgment, which is why they are shown as a draft with reasons and are fully editable. Activities name books and documentation but never link to them, because the model can invent URLs.
+- A step added by hand has milestones but no activities.
+- Opening a database from before milestones existed keeps profiles and skills and drops the old plans.
