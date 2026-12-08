@@ -95,7 +95,7 @@ Decisions that shaped the solution, logged when they were made. Each decision ID
 - **Choice:** Go templates and plain forms embedded in the binary, post-redirect-get, a CSS gap chart, and a dozen lines of plain JavaScript for the "asking the AI" state.
 - **Why:** everything stays in Go and in the standard library, and there is no doubt about the "one stack" rule. Every screen is a function of the database, so the unsaved draft is a row, not client state. Trade-off: full page reloads, and reordering uses up and down buttons instead of drag and drop.
 - **Agent's role:** the agent's architecture allowed a CLI or a web UI; I chose the web UI. It then recommended plain templates over htmx or a SPA and I agreed.
-- **Commits:** `b0198f1`
+- **Commits:** `b0198f1`, `c3af71f`
 - **Looking back:**
 
 ### D8. Official Anthropic Go SDK, with failures split into temporary and permanent
@@ -107,7 +107,7 @@ Decisions that shaped the solution, logged when they were made. Each decision ID
 - **Choice:** the official SDK with structured JSON output against a schema. One retry for connection errors, timeouts, rate limits and server errors (done by the SDK, capped at one). No retry for rejected or missing credentials, bad requests or a refusal. An unreadable or invalid answer is asked for once more. The UI offers "Try again" only when trying again can help, and always offers manual planning.
 - **Why:** the SDK gives typed errors, timeouts and bounded retries I would otherwise re-implement. The classification lives in one function and is tested against a fake API server for each status. Trade-off: one more dependency, and a spend-limit 429 is treated as temporary although it is not.
 - **Agent's role:** I asked for transient and permanent failures to be told apart. The agent wrote the classifier, then found by running the app that the SDK reports missing credentials before any HTTP call, which its first version wrongly treated as temporary, and fixed it with a test. It skipped server-side refusal fallbacks, which need the SDK's beta endpoint. The first live calls then showed answers with an empty "done when" and its text spilled into another field. The agent traced it to the schema being sent with alphabetically sorted keys, fixed the field order and confirmed three clean live runs.
-- **Commits:** `22e8ee5`, `4dd8dff`
+- **Commits:** `22e8ee5`, `4dd8dff`, `c3af71f`
 - **Looking back:**
 
 ### D9. Keep AI plans to the essentials through the prompt, not a "core or optional" flag
@@ -119,7 +119,7 @@ Decisions that shaped the solution, logged when they were made. Each decision ID
 - **Choice:** prompt only. Ask for the skills without which the goal cannot be reached, drop the "5 to 12" range, prefer a specific new skill over a loosely related taxonomy entry, and set targets at the level needed to start the work.
 - **Why:** the padding came from my own prompt: the range anchored the model at its top, and "name a new skill only when nothing matches" pushed it towards entries like JSON and Linux. A flag would add a concept to the data model and the UI to work around a prompt problem. The same goal now returns 7 skills, including Go testing, concurrency and HTTP services. Trade-off: no automated check that plans stay lean; it rests on the prompt and on review.
 - **Agent's role:** I raised the question. The agent traced the padding to three lines of its own prompt, recommended against the flag, and verified the change with live calls before and after.
-- **Commits:**
+- **Commits:** `33f54ce`
 - **Looking back:**
 
 ## Anything else
