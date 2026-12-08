@@ -1,11 +1,12 @@
 // Package learning holds the rules for skills, profiles, plans and progress.
-// It performs no I/O.
+// It performs no I/O itself: the advisor it consults is an interface.
 package learning
 
 import (
 	"errors"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 // ErrNotFound reports a user, skill or plan that does not exist.
@@ -36,6 +37,18 @@ type Skill struct {
 	Name     string
 	ParentID int64
 	Origin   Origin
+}
+
+// MaxSkillNameLen is the longest skill name the catalog takes, in runes.
+const MaxSkillNameLen = 80
+
+// ValidSkillName reports whether name can be added to the catalog: it has a
+// letter or digit, fits MaxSkillNameLen and is a single line of text.
+func ValidSkillName(name string) bool {
+	if Normalize(name) == "" || utf8.RuneCountInString(name) > MaxSkillNameLen {
+		return false
+	}
+	return !strings.ContainsFunc(name, unicode.IsControl)
 }
 
 // Normalize reduces a skill name to the form used to decide whether two names

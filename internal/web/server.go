@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 
 	"github.com/donbytyqi/skillpath/internal/learning"
 )
@@ -115,6 +116,19 @@ func (e errBadInput) Error() string { return string(e) }
 func (s *Server) handle(fn func(w http.ResponseWriter, r *http.Request) error) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, maxFormBytes)
+		if r.Method == http.MethodPost {
+			// Parsed here so that an oversized or malformed body is refused
+			// instead of reaching a handler as an empty form.
+			if err := r.ParseForm(); err != nil {
+				status := http.StatusBadRequest
+				var tooLarge *http.MaxBytesError
+				if errors.As(err, &tooLarge) {
+					status = http.StatusRequestEntityTooLarge
+				}
+				http.Error(w, http.StatusText(status), status)
+				return
+			}
+		}
 		err := fn(w, r)
 		if err == nil {
 			return
@@ -135,11 +149,15 @@ func (s *Server) handle(fn func(w http.ResponseWriter, r *http.Request) error) h
 }
 
 // rejectInput sends the user back to the page they came from with the
-// message shown on it. Only the path of the Referer is used, so the redirect
-// cannot leave the site. Without a Referer the message is the response.
+// message shown on it. Only the path of the Referer is used, and only if it
+// is a plain absolute path, so the redirect cannot leave the site. Otherwise
+// the message is the response.
 func (s *Server) rejectInput(w http.ResponseWriter, r *http.Request, bad errBadInput) {
 	from, err := url.Parse(r.Referer())
-	if err != nil || from.Path == "" {
+	// A path starting "//" or "/\" is read by browsers as another host.
+	local := err == nil && strings.HasPrefix(from.Path, "/") &&
+		!strings.HasPrefix(from.Path, "//") && !strings.HasPrefix(from.Path, `/\`)
+	if !local {
 		http.Error(w, bad.Error(), http.StatusBadRequest)
 		return
 	}

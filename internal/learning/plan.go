@@ -32,6 +32,8 @@ const (
 
 // Requirement is one skill a plan asks for, at a target level. Milestones
 // describe the levels on the way there; they may cover only some of them.
+// A milestone above the target is kept but not part of the path, so lowering
+// a target and raising it again loses nothing.
 type Requirement struct {
 	SkillID      int64
 	Target       Level

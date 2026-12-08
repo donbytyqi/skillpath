@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -324,8 +325,8 @@ func TestReviewFormSavesEveryRowWhateverButtonIsPressed(t *testing.T) {
 	if got := first.Milestone(learning.Novice).DoneWhen; got != "run a container" {
 		t.Errorf("Docker outcome = %q, want the one typed in", got)
 	}
-	if second.SkillID != golang || second.Target != learning.Working || len(second.Milestones) != 2 {
-		t.Errorf("second requirement = %+v, want Golang at Working with two milestones", second)
+	if second.SkillID != golang || second.Target != learning.Working || len(second.Path()) != 2 {
+		t.Errorf("second requirement = %+v, want Golang at Working with a two-milestone path", second)
 	}
 
 	// An empty roadmap cannot be accepted.
@@ -405,6 +406,9 @@ func TestBadInput(t *testing.T) {
 		{"goal with unknown kind", "/goal", url.Values{"kind": {"hobby"}, "text": {"x"}}, http.StatusBadRequest},
 		{"skill with level out of range", "/skills", url.Values{"name": {"Golang"}, "level": {"7"}}, http.StatusBadRequest},
 		{"skill with negative years", "/skills", url.Values{"name": {"Golang"}, "level": {"2"}, "years": {"-1"}}, http.StatusBadRequest},
+		{"skill with years that are not a number", "/skills", url.Values{"name": {"Golang"}, "level": {"2"}, "years": {"NaN"}}, http.StatusBadRequest},
+		{"skill name spanning lines", "/skills", url.Values{"name": {"Go\nlang"}, "level": {"2"}}, http.StatusBadRequest},
+		{"form too large", "/background", url.Values{"background": {strings.Repeat("x", maxFormBytes+1)}}, http.StatusRequestEntityTooLarge},
 		{"accept without a draft", "/draft", accept, http.StatusNotFound},
 		{"reach without a level", "/path/52/reach", nil, http.StatusNotFound},
 		{"reach without a plan", "/path/52/reach", url.Values{"level": {"1"}}, http.StatusNotFound},
@@ -484,5 +488,131 @@ func TestPendingDraftIsLinkedFromOtherPages(t *testing.T) {
 	body, _ := io.ReadAll(resp.Body)
 	if !strings.Contains(string(body), "You have a draft roadmap waiting") {
 		t.Error("the profile page does not point to the waiting draft")
+	}
+}
+
+func TestBadInputNeverRedirectsOffSite(t *testing.T) {
+	a := newApp(t)
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+
+	for _, referer := range []string{a.url + "//evil.example/x", a.url + `/\evil.example/x`, "mailto:someone"} {
+		req, err := http.NewRequest(http.MethodPost, a.url+fmt.Sprintf("/users/%d/skills", a.user.ID), strings.NewReader("name=Golang&level=7"))
+		if err != nil {
+			t.Fatalf("building request: %v", err)
+		}
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("Referer", referer)
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Fatalf("POST: %v", err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusBadRequest {
+			t.Errorf("Referer %q: status = %d with Location %q, want 400 and no redirect", referer, resp.StatusCode, resp.Header.Get("Location"))
+		}
+	}
+}
+
+func TestEditRoadmapOpensAWaitingDraftInsteadOfReplacingIt(t *testing.T) {
+	a := newApp(t)
+	ctx := context.Background()
+	a.post("/goal", goalForm("manual"))
+	a.post("/draft", addStep("Docker", "2"))
+	a.post("/draft", accept)
+
+	a.advisor.proposal = learning.Proposal{Suggestions: []learning.Suggestion{
+		{NewSkill: "Go concurrency", Target: learning.Novice, Milestones: described(learning.Novice)},
+	}}
+	form := goalForm("suggest")
+	form.Set("text", "A new goal")
+	a.post("/goal", form)
+
+	_, body := a.post("/draft/edit", nil)
+	if !strings.Contains(body, "Go concurrency") {
+		t.Error("Edit roadmap did not open the waiting draft")
+	}
+	draft, err := a.store.DraftPlan(ctx, a.user.ID)
+	if err != nil || draft.Goal.Text != "A new goal" {
+		t.Errorf("draft = %+v, %v; want the AI draft kept", draft, err)
+	}
+}
+
+func TestReviewRowsCanBeMovedAndRemoved(t *testing.T) {
+	a := newApp(t)
+	a.post("/goal", goalForm("manual"))
+	a.post("/draft", addStep("golang", "2"))
+	a.post("/draft", addStep("Docker", "2"))
+	rows := url.Values{"skill": {fmt.Sprint(golang), fmt.Sprint(docker)}, fmt.Sprintf("target_%d", golang): {"2"}, fmt.Sprintf("target_%d", docker): {"2"}}
+
+	order := func() []int64 {
+		t.Helper()
+		draft, err := a.store.DraftPlan(context.Background(), a.user.ID)
+		if err != nil {
+			t.Fatalf("DraftPlan: %v", err)
+		}
+		ids := make([]int64, len(draft.Requirements))
+		for i, r := range draft.Requirements {
+			ids[i] = r.SkillID
+		}
+		return ids
+	}
+
+	rows.Set("action", fmt.Sprintf("up-%d", docker))
+	a.post("/draft", rows)
+	if got := order(); !slices.Equal(got, []int64{docker, golang}) {
+		t.Fatalf("after moving Docker up the order is %v", got)
+	}
+	rows.Set("action", fmt.Sprintf("remove-%d", golang))
+	a.post("/draft", rows)
+	if got := order(); !slices.Equal(got, []int64{docker}) {
+		t.Fatalf("after removing Golang the draft holds %v", got)
+	}
+	// A row with a level that does not exist is refused and nothing changes.
+	rows.Set(fmt.Sprintf("target_%d", docker), "9")
+	rows.Set("action", fmt.Sprintf("remove-%d", docker))
+	if status, _ := a.post("/draft", rows); status != http.StatusBadRequest {
+		t.Errorf("status = %d for a target of 9, want 400", status)
+	}
+	if got := order(); !slices.Equal(got, []int64{docker}) {
+		t.Errorf("a refused form changed the draft to %v", got)
+	}
+}
+
+func TestReviewKeepsWhatALoweredTargetHides(t *testing.T) {
+	a := newApp(t)
+	a.advisor.proposal = learning.Proposal{Suggestions: []learning.Suggestion{
+		{SkillID: golang, Target: learning.Proficient, Milestones: described(learning.Novice, learning.Working, learning.Proficient)},
+	}}
+	a.post("/goal", goalForm("suggest"))
+
+	target := fmt.Sprintf("target_%d", golang)
+	a.post("/draft", url.Values{"action": {"save"}, "skill": {fmt.Sprint(golang)}, target: {"2"}})
+	_, body := a.post("/draft", url.Values{"action": {"save"}, "skill": {fmt.Sprint(golang)}, target: {"3"}})
+	if !strings.Contains(body, "outcome for Proficient") {
+		t.Error("lowering a target and raising it again lost the Proficient milestone")
+	}
+}
+
+func TestManualOutcomeShowsOnTheCurrentStepAndFollowsTheTarget(t *testing.T) {
+	a := newApp(t)
+	a.post("/goal", goalForm("manual"))
+	a.post("/draft", addStep("Docker", "3"))
+	row := url.Values{"skill": {fmt.Sprint(docker)}, fmt.Sprintf("target_%d", docker): {"3"}}
+	row.Set(fmt.Sprintf("done_%d", docker), "ship a compose stack")
+	row.Set("action", "accept")
+
+	_, body := a.post("/draft", row)
+	if !strings.Contains(body, "ship a compose stack") || !strings.Contains(body, "I've reached Novice") {
+		t.Error("the roadmap does not show the outcome while the first milestone is open")
+	}
+
+	// A met step shows no outcome field; raising its target must not drop the text.
+	if err := a.store.SetLevel(context.Background(), a.user.ID, docker, learning.Proficient); err != nil {
+		t.Fatalf("SetLevel: %v", err)
+	}
+	a.post("/draft/edit", nil)
+	_, body = a.post("/draft", url.Values{"action": {"accept"}, "skill": {fmt.Sprint(docker)}, fmt.Sprintf("target_%d", docker): {"4"}})
+	if !strings.Contains(body, "ship a compose stack") || !strings.Contains(body, "I've reached Expert") {
+		t.Error("raising the target of a met step lost its outcome")
 	}
 }

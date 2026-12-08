@@ -209,6 +209,12 @@ func (s *Server) showDraft(w http.ResponseWriter, r *http.Request, u learning.Us
 // editActivePlan opens the active plan for review as a draft.
 func (s *Server) editActivePlan(w http.ResponseWriter, r *http.Request, u learning.User) error {
 	ctx := r.Context()
+	// A draft that is already waiting is opened, not overwritten.
+	if _, err := s.store.DraftPlan(ctx, u.ID); err == nil {
+		return redirect(w, r, userPath(u, "/draft"))
+	} else if !errors.Is(err, learning.ErrNotFound) {
+		return err
+	}
 	active, err := s.store.ActivePlan(ctx, u.ID)
 	if err != nil {
 		return err
@@ -306,12 +312,13 @@ func editedRequirements(r *http.Request, current []learning.Requirement) ([]lear
 		if err != nil {
 			return nil, err
 		}
-		req = req.Retargeted(target)
-		if field := fmt.Sprintf("done_%d", id); r.PostForm.Has(field) {
-			req.Milestones = nil
-			if text := formText(r, field, maxTextLen); text != "" {
-				req.Milestones = []learning.Milestone{{Level: target, DoneWhen: text}}
+		req.Target = target
+		if !req.Described() {
+			outcome := req.Outcome()
+			if field := fmt.Sprintf("done_%d", id); r.PostForm.Has(field) {
+				outcome = formText(r, field, maxTextLen)
 			}
+			req = req.WithOutcome(outcome)
 		}
 		out = append(out, req)
 	}
@@ -338,7 +345,8 @@ func (s *Server) withNewSkill(r *http.Request, reqs []learning.Requirement, name
 	if i := slices.IndexFunc(reqs, func(r learning.Requirement) bool { return r.SkillID == skill.ID }); i >= 0 {
 		req = reqs[i]
 	}
-	return learning.With(reqs, req.Retargeted(target)), nil
+	req.Target = target
+	return learning.With(reqs, req), nil
 }
 
 func (s *Server) discardDraft(w http.ResponseWriter, r *http.Request, u learning.User) error {

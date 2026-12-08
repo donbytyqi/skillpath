@@ -1,5 +1,4 @@
 {{define "title"}}{{.User.Name}} · Skills{{end}}
-{{define "tab"}}skills{{end}}
 {{define "content"}}
 <div class="column">
   <header class="page-head">
@@ -15,7 +14,7 @@
 
   <form method="post" action="/users/{{.User.ID}}/skills" class="add-row">
     <label class="field with-icon">{{template "icon-search"}}<input name="name" list="catalog" required maxlength="80" placeholder="Add a skill" aria-label="Skill"></label>
-    {{template "levels" (levelPick "level" 2)}}
+    {{template "levels" (levelPick "level" "Level" 2)}}
     <input class="field years" type="number" name="years" min="0" max="80" step="0.5" placeholder="Years" aria-label="Years of experience">
     <button class="button primary">{{template "icon-plus"}}Add</button>
   </form>
@@ -31,7 +30,7 @@
       <form method="post" action="/users/{{$.User.ID}}/skills" class="inline">
         <input type="hidden" name="skill_id" value="{{.Skill.ID}}">
         <input type="hidden" name="years" value="{{.Years}}">
-        {{template "levels" (levelPick "level" .Level)}}
+        {{template "levels" (levelPick "level" (printf "Level for %s" .Skill.Name) .Level)}}
         <button class="button small js-hide">Save</button>
       </form>
       <form method="post" action="/users/{{$.User.ID}}/skills/{{.Skill.ID}}/remove" class="inline">

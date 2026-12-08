@@ -10,6 +10,7 @@ import (
 	"flag"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -66,6 +67,9 @@ func run(log *slog.Logger) error {
 		Addr:              *addr,
 		Handler:           server.Routes(),
 		ReadHeaderTimeout: 10 * time.Second,
+		// Requests end with the process, so an AI call in flight does not
+		// hold up shutdown.
+		BaseContext: func(net.Listener) context.Context { return ctx },
 	}
 
 	serveErr := make(chan error, 1)

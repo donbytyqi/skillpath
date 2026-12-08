@@ -3,7 +3,6 @@ package web
 import (
 	"html/template"
 	"net/http"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -12,7 +11,9 @@ import (
 
 // base is the data every page shares.
 type base struct {
-	User   *learning.User
+	User *learning.User
+	// Tab is the section the page belongs to: "roadmap", "skills" or "goal".
+	Tab    string
 	Notice string
 	Error  string
 	// HasDraft is set on a user's pages when a draft is waiting for review.
@@ -21,7 +22,18 @@ type base struct {
 
 func newBase(r *http.Request, u *learning.User) base {
 	q := r.URL.Query()
-	return base{User: u, Notice: q.Get("notice"), Error: q.Get("error")}
+	b := base{User: u, Notice: q.Get("notice"), Error: q.Get("error")}
+	if u != nil {
+		switch path := r.URL.Path; {
+		case strings.Contains(path, "/path"):
+			b.Tab = "roadmap"
+		case strings.HasSuffix(path, "/goal"), strings.Contains(path, "/draft"):
+			b.Tab = "goal"
+		default:
+			b.Tab = "skills"
+		}
+	}
+	return b
 }
 
 // requirementRow is one requirement as a page shows it.
@@ -71,20 +83,13 @@ func (r requirementRow) Steps() []milestoneView {
 	return out
 }
 
-// Focus is the milestone the person is working on.
+// Focus is the milestone the person is working on. A step added by hand has
+// at most one outcome, at its target, so that is what it shows at any level.
 func (r requirementRow) Focus() learning.Milestone {
+	if !r.Described() {
+		return r.Milestone(r.Target)
+	}
 	return r.Milestone(r.NextLevel())
-}
-
-// Described reports whether the plan says how to learn this skill, which a
-// plan written by hand does not.
-func (r requirementRow) Described() bool {
-	return slices.ContainsFunc(r.Milestones, func(m learning.Milestone) bool { return len(m.Activities) > 0 })
-}
-
-// DoneWhen is the outcome at the target level, the one a manual step may set.
-func (r requirementRow) DoneWhen() string {
-	return r.Milestone(r.Target).DoneWhen
 }
 
 // originLabel names where a skill came from when that is worth saying:
@@ -173,6 +178,7 @@ func formText(r *http.Request, field string, maxLen int) string {
 // levelPicker is the data for a level drop-down.
 type levelPicker struct {
 	Name    string
+	Label   string
 	Options []levelOption
 }
 
@@ -181,8 +187,8 @@ type levelOption struct {
 	Selected bool
 }
 
-func levelPick(name string, selected learning.Level) levelPicker {
-	p := levelPicker{Name: name}
+func levelPick(name, label string, selected learning.Level) levelPicker {
+	p := levelPicker{Name: name, Label: label}
 	for _, l := range learning.Levels {
 		p.Options = append(p.Options, levelOption{Level: l, Selected: l == selected})
 	}

@@ -1,5 +1,4 @@
 {{define "title"}}{{.User.Name}} · Review roadmap{{end}}
-{{define "tab"}}goal{{end}}
 {{define "content"}}
 <form method="post" action="/users/{{.User.ID}}/draft" class="review">
   <div class="column">
@@ -28,7 +27,7 @@
           {{else if eq .Change "kept"}}<span class="chip">Kept</span>
           {{else if eq .Change "retargeted"}}<span class="chip warn">Was {{.OldTarget}}</span>{{end}}
           <span class="muted small">{{.Current}} →</span>
-          {{template "levels" (levelPick (printf "target_%d" .Skill.ID) .Target)}}
+          {{template "levels" (levelPick (printf "target_%d" .Skill.ID) (printf "Target level for %s" .Skill.Name) .Target)}}
           <button class="icon-button" name="action" value="remove-{{.Skill.ID}}" aria-label="Remove {{.Skill.Name}}">{{template "icon-x"}}</button>
         </div>
         {{if .Described}}
@@ -39,13 +38,13 @@
           {{template "milestones" .}}
         </details>
         {{else if not .Met}}
-        <input class="field done-when" name="done_{{.Skill.ID}}" value="{{.DoneWhen}}" maxlength="2000" placeholder="Done when… (optional)" aria-label="Completion criteria for {{.Skill.Name}}">
+        <input class="field done-when" name="done_{{.Skill.ID}}" value="{{.Outcome}}" maxlength="2000" placeholder="Done when… (optional)" aria-label="Completion criteria for {{.Skill.Name}}">
         {{end}}
       </li>
       {{end}}
       <li class="add-row in-list">
         <label class="field with-icon">{{template "icon-search"}}<input name="new_name" list="catalog" maxlength="80" placeholder="Add a skill" aria-label="Skill to add"></label>
-        {{template "levels" (levelPick "new_target" 2)}}
+        {{template "levels" (levelPick "new_target" "Target level" 2)}}
         <button class="button" name="action" value="save">{{template "icon-plus"}}Add step</button>
       </li>
     </ol>

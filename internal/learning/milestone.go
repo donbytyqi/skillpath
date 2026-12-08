@@ -54,11 +54,28 @@ func (r Requirement) Path() []Milestone {
 	return out
 }
 
-// Retargeted returns r aiming at target, without the milestones above it.
-func (r Requirement) Retargeted(target Level) Requirement {
-	r.Target = target
-	r.Milestones = slices.DeleteFunc(slices.Clone(r.Milestones), func(m Milestone) bool {
-		return m.Level > target
-	})
+// Described reports whether the requirement says how to learn its skill,
+// which a step added by hand does not.
+func (r Requirement) Described() bool {
+	return slices.ContainsFunc(r.Milestones, func(m Milestone) bool { return len(m.Activities) > 0 })
+}
+
+// Outcome is the one completion criterion a step added by hand may carry.
+func (r Requirement) Outcome() string {
+	for _, m := range r.Milestones {
+		if m.DoneWhen != "" {
+			return m.DoneWhen
+		}
+	}
+	return ""
+}
+
+// WithOutcome returns r with text as its only completion criterion, placed at
+// the target level. An empty text leaves it with none.
+func (r Requirement) WithOutcome(text string) Requirement {
+	r.Milestones = nil
+	if text != "" {
+		r.Milestones = []Milestone{{Level: r.Target, DoneWhen: text}}
+	}
 	return r
 }

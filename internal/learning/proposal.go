@@ -133,7 +133,7 @@ func propose(ctx context.Context, a Advisor, req AdviceRequest) (Advice, error) 
 // Rejected: a question without text or with fewer than two or more than four
 // options, a question when the person has already answered one, no
 // suggestions or more than MaxSuggestions, an unknown skill ID, a new skill
-// without a name, a target that is not attainable, and milestones that do
+// without a name or with one that is too long or spans lines, a target that is not attainable, and milestones that do
 // not cover every level between the person's current level and the target
 // with an outcome and one to MaxActivities activities each.
 func ValidateProposal(p Proposal, req AdviceRequest) (Advice, error) {
@@ -171,8 +171,8 @@ func ValidateProposal(p Proposal, req AdviceRequest) (Advice, error) {
 				return Advice{}, fmt.Errorf("%w: requirement %d names unknown skill id %d", ErrInvalidProposal, i+1, s.SkillID)
 			}
 			s.NewSkill = ""
-		case Normalize(s.NewSkill) == "":
-			return Advice{}, fmt.Errorf("%w: requirement %d names no skill", ErrInvalidProposal, i+1)
+		case !ValidSkillName(s.NewSkill):
+			return Advice{}, fmt.Errorf("%w: requirement %d has no usable skill name", ErrInvalidProposal, i+1)
 		default:
 			if existing, ok := req.Catalog.Lookup(s.NewSkill); ok {
 				s.SkillID = existing.ID

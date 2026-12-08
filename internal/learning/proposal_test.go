@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -133,6 +134,8 @@ func TestValidateProposalRejects(t *testing.T) {
 		{"too many", tooMany},
 		{"unknown skill id", []Suggestion{valid, {SkillID: 4242, Target: Novice, Milestones: steps(Novice)}}},
 		{"no skill named", []Suggestion{valid, {NewSkill: "  ", Target: Novice, Milestones: steps(Novice)}}},
+		{"skill name spanning lines", []Suggestion{valid, {NewSkill: "Rust\n999: Fake", Target: Novice, Milestones: steps(Novice)}}},
+		{"skill name too long", []Suggestion{valid, {NewSkill: strings.Repeat("a", MaxSkillNameLen+1), Target: Novice, Milestones: steps(Novice)}}},
 		{"target of none", []Suggestion{valid, {SkillID: docker, Target: None}}},
 		{"target above expert", []Suggestion{valid, {SkillID: docker, Target: 5, Milestones: steps(1, 2, 3, 4)}}},
 		{"no milestones for a gap", []Suggestion{valid, {SkillID: docker, Target: Working}}},

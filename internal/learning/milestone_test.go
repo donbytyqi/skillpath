@@ -19,19 +19,37 @@ func TestRequirementPath(t *testing.T) {
 	}
 }
 
-func TestRetargeted(t *testing.T) {
+func TestLoweringATargetKeepsTheMilestonesAboveIt(t *testing.T) {
 	r := Requirement{SkillID: golang, Target: Proficient, Milestones: steps(Novice, Working, Proficient)}
 
-	lowered := r.Retargeted(Working)
-	if lowered.Target != Working || !reflect.DeepEqual(lowered.Milestones, steps(Novice, Working)) {
-		t.Errorf("lowered = %+v, want target Working with two milestones", lowered)
+	r.Target = Working
+	if got := r.Path(); !reflect.DeepEqual(got, steps(Novice, Working)) {
+		t.Errorf("path at Working = %+v, want two milestones", got)
 	}
-	raised := r.Retargeted(Expert)
-	if raised.Target != Expert || len(raised.Milestones) != 3 {
-		t.Errorf("raised = %+v, want target Expert with the three milestones kept", raised)
+	r.Target = Proficient
+	if got := r.Path(); !reflect.DeepEqual(got, steps(Novice, Working, Proficient)) {
+		t.Errorf("path back at Proficient = %+v, want the third milestone restored", got)
 	}
-	if len(r.Milestones) != 3 {
-		t.Errorf("Retargeted changed its receiver: %+v", r)
+}
+
+func TestOutcome(t *testing.T) {
+	r := Requirement{SkillID: docker, Target: Working}
+	if r.Described() || r.Outcome() != "" {
+		t.Errorf("an empty requirement is described=%v with outcome %q", r.Described(), r.Outcome())
+	}
+
+	r = r.WithOutcome("run a container")
+	r.Target = Proficient
+	r = r.WithOutcome(r.Outcome())
+	want := []Milestone{{Level: Proficient, DoneWhen: "run a container"}}
+	if !reflect.DeepEqual(r.Milestones, want) {
+		t.Errorf("milestones = %+v, want the outcome moved to the new target", r.Milestones)
+	}
+	if got := r.WithOutcome("").Milestones; got != nil {
+		t.Errorf("clearing the outcome left %+v", got)
+	}
+	if described := (Requirement{Target: Novice, Milestones: steps(Novice)}); !described.Described() {
+		t.Error("a requirement with activities is not reported as described")
 	}
 }
 

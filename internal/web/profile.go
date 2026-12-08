@@ -111,7 +111,7 @@ func (s *Server) saveProfileSkill(w http.ResponseWriter, r *http.Request, u lear
 	years := 0.0
 	if v := r.FormValue("years"); v != "" {
 		years, err = strconv.ParseFloat(v, 64)
-		if err != nil || years < 0 || years > 80 {
+		if err != nil || !(years >= 0 && years <= 80) {
 			return errBadInput("Years must be a number from 0 to 80.")
 		}
 	}
@@ -154,7 +154,7 @@ func (s *Server) namedSkill(ctx context.Context, id, name string) (learning.Skil
 		}
 		return skill, nil
 	}
-	if learning.Normalize(name) == "" {
+	if !learning.ValidSkillName(name) {
 		return learning.Skill{}, errBadInput("Enter a skill name.")
 	}
 	return s.store.EnsureSkill(ctx, name, learning.OriginUser)

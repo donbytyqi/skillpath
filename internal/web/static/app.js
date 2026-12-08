@@ -23,3 +23,9 @@ document.querySelectorAll(".js-hide").forEach((button) => {
   const select = button.form.querySelector("select");
   if (select) select.addEventListener("change", () => button.form.requestSubmit());
 });
+
+// A page restored by the Back button keeps its disabled buttons and "building"
+// state; load it fresh instead.
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted) location.reload();
+});

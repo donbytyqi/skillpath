@@ -7,14 +7,14 @@
 <link rel="stylesheet" href="/static/app.css">
 <script src="/static/app.js" defer></script>
 </head>
-<body class="tab-{{block "tab" .}}none{{end}}">
+<body>
 <header class="top">
   <a class="brand" href="/"><span class="brand-mark">{{template "icon-route"}}</span>Skillpath</a>
   {{with .User}}
   <nav class="tabs" aria-label="Sections">
-    <a data-tab="roadmap" href="/users/{{.ID}}/path">Roadmap</a>
-    <a data-tab="skills" href="/users/{{.ID}}">Skills</a>
-    <a data-tab="goal" href="/users/{{.ID}}/goal">Goal</a>
+    <a href="/users/{{.ID}}/path" {{if eq $.Tab "roadmap"}}aria-current="page"{{end}}>Roadmap</a>
+    <a href="/users/{{.ID}}" {{if eq $.Tab "skills"}}aria-current="page"{{end}}>Skills</a>
+    <a href="/users/{{.ID}}/goal" {{if eq $.Tab "goal"}}aria-current="page"{{end}}>Goal</a>
   </nav>
   <a class="who" href="/" title="Switch profile"><span class="avatar">{{initial .Name}}</span>{{.Name}}</a>
   {{end}}
@@ -32,7 +32,7 @@
 
 {{define "origin"}}{{with originLabel .Origin}}<span class="chip">{{.}}</span>{{end}}{{end}}
 
-{{define "levels"}}<select name="{{.Name}}" aria-label="Level">
+{{define "levels"}}<select name="{{.Name}}" aria-label="{{.Label}}">
 {{range .Options}}<option value="{{printf "%d" .Level}}" {{if .Selected}}selected{{end}}>{{.Level}}</option>{{end}}
 </select>{{end}}
 
