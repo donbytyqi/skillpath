@@ -66,7 +66,7 @@ func (s *Store) plan(ctx context.Context, userID int64, status string) (learning
 // newSkillOrigin. The active plan is not touched.
 func (s *Store) SaveDraft(ctx context.Context, userID int64, goal learning.Goal, source learning.Source, suggestions []learning.Suggestion, newSkillOrigin learning.Origin) error {
 	return s.inTx(ctx, func(tx *sql.Tx) error {
-		if err := discardDraft(ctx, tx, userID); err != nil {
+		if err := deleteDraft(ctx, tx, userID); err != nil {
 			return err
 		}
 		var planID int64
@@ -94,7 +94,12 @@ func (s *Store) SaveDraft(ctx context.Context, userID int64, goal learning.Goal,
 				TransferNote: sg.TransferNote,
 			})
 		}
-		return insertRequirements(ctx, tx, planID, reqs)
+		if err := insertRequirements(ctx, tx, planID, reqs); err != nil {
+			return err
+		}
+		// Pruning comes last: the new draft may refer to a skill that only the
+		// replaced draft was keeping in the catalog.
+		return pruneSuggestedSkills(ctx, tx)
 	})
 }
 
@@ -135,14 +140,21 @@ func (s *Store) AcceptDraft(ctx context.Context, userID int64) error {
 // that nothing refers to any more.
 func (s *Store) DiscardDraft(ctx context.Context, userID int64) error {
 	return s.inTx(ctx, func(tx *sql.Tx) error {
-		return discardDraft(ctx, tx, userID)
+		if err := deleteDraft(ctx, tx, userID); err != nil {
+			return err
+		}
+		return pruneSuggestedSkills(ctx, tx)
 	})
 }
 
-func discardDraft(ctx context.Context, tx *sql.Tx, userID int64) error {
+func deleteDraft(ctx context.Context, tx *sql.Tx, userID int64) error {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM plans WHERE user_id = ? AND status = ?`, userID, statusDraft); err != nil {
-		return fmt.Errorf("discarding draft: %w", err)
+		return fmt.Errorf("deleting draft: %w", err)
 	}
+	return nil
+}
+
+func pruneSuggestedSkills(ctx context.Context, tx *sql.Tx) error {
 	_, err := tx.ExecContext(ctx, `
 		DELETE FROM skills
 		WHERE origin = ?

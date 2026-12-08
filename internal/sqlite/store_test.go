@@ -244,3 +244,48 @@ func TestDiscardDraftLeavesActivePlan(t *testing.T) {
 		t.Error("an unused AI-suggested skill was left in the catalog")
 	}
 }
+
+// A second proposal can name, by ID, a skill that the first proposal added
+// and that only the draft being replaced still refers to.
+func TestSaveDraftReplacesADraftWithSuggestedSkills(t *testing.T) {
+	ctx := context.Background()
+	s := openStore(t)
+	u := newUser(t, s)
+	goal := learning.Goal{Kind: learning.GoalStack, Text: "Elixir"}
+
+	first := []learning.Suggestion{
+		{NewSkill: "Elixir", Target: learning.Working},
+		{NewSkill: "Phoenix", Target: learning.Working},
+	}
+	if err := s.SaveDraft(ctx, u.ID, goal, learning.SourceAI, first, learning.OriginAI); err != nil {
+		t.Fatalf("first SaveDraft: %v", err)
+	}
+	c, err := s.Catalog(ctx)
+	if err != nil {
+		t.Fatalf("Catalog: %v", err)
+	}
+	elixir, ok := c.Lookup("Elixir")
+	if !ok {
+		t.Fatal("Elixir was not added to the catalog")
+	}
+
+	second := []learning.Suggestion{
+		{SkillID: elixir.ID, Target: learning.Proficient},
+		{SkillID: docker, Target: learning.Novice},
+	}
+	if err := s.SaveDraft(ctx, u.ID, goal, learning.SourceAI, second, learning.OriginAI); err != nil {
+		t.Fatalf("second SaveDraft: %v", err)
+	}
+
+	draft, err := s.DraftPlan(ctx, u.ID)
+	if err != nil {
+		t.Fatalf("DraftPlan: %v", err)
+	}
+	if got, want := skillIDs(draft.Requirements), []int64{elixir.ID, docker}; !slices.Equal(got, want) {
+		t.Errorf("draft skills = %v, want %v", got, want)
+	}
+	c, _ = s.Catalog(ctx)
+	if _, ok := c.Lookup("Phoenix"); ok {
+		t.Error("Phoenix is no longer referred to but was left in the catalog")
+	}
+}
