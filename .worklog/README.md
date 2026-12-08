@@ -24,7 +24,7 @@ Decisions that shaped the solution, logged when they were made. Each decision ID
 - **Why:** idiomatic style is largely checkable with `gofmt` and `go vet`, the standard library covers HTTP, templates, JSON and embedding, and explicit errors with `context` timeouts suit the scored LLM failure path. It is also the most different from Swift, which is the point of the challenge. Trade-off: more verbose than Python, no sum types, and the toolchain had to be installed first.
 - **Agent's role:** I asked the agent to check my machine and compare the three stacks for this project. It recommended Go; I had been leaning that way and agreed. I approved installing only the toolchain and `gopls`.
 - **Commits:** `c0e565b`
-- **Looking back:**
+- **Looking back:** it held. The standard library covered everything except SQLite and the Claude client, and explicit errors made the failure classification easy to test. I missed sum types once: the proposal, the validated advice and the draft are three near-identical structs.
 
 ### D2. Treat `parent_id` as taxonomy, not as a prerequisite
 
@@ -36,7 +36,7 @@ Decisions that shaped the solution, logged when they were made. Each decision ID
 - **Why:** classifying all 60 edges showed about half are category membership (DevOps to Azure) and three are inverted (Android to Kotlin). A single parent also cannot say "Next.js needs React and Node". Building the path on it would be wrong for half the data. Trade-off: the taxonomy gives no ordering at all, so ordering has to come from the LLM or the user.
 - **Agent's role:** I raised the doubt and asked for an integrity check. The agent analysed the file and proposed a hand-curated prerequisite overlay seeded from 29 "plausible" edges. I rejected that: those 29 were its own judgment, not verified data.
 - **Commits:** `f4f104d`
-- **Looking back:**
+- **Looking back:** right call. Ordering came from the model and from manual reordering, and `parent_id` ended up unused in the UI. Validating the file on load cost little and never fired.
 
 ### D3. One shared catalog with normalized name matching, no alias table
 
@@ -48,7 +48,7 @@ Decisions that shaped the solution, logged when they were made. Each decision ID
 - **Why:** no data to maintain and no fuzzy false positives. `+` and `#` survive normalization so C, C++ and C# stay distinct. Trade-off: a user can still insist on adding "Go" next to "Golang"; they are then separate skills.
 - **Agent's role:** the agent first proposed finer-grained provenance on every skill and edge. I asked for three labels and nothing more, and for no over-engineering of aliases.
 - **Commits:** `f4f104d`, `c077b48`
-- **Looking back:**
+- **Looking back:** matching worked as intended: typing "golang" finds Golang. Two costs showed up later. The prompt needed a rule that catalog names differ from common usage, and the audit (D13) noted that a shared catalog lets one profile's skill names reach every other profile's prompt. User-added skills are also never pruned.
 
 ### D4. The LLM proposes a plan; Go validates it and owns all state
 
@@ -60,7 +60,7 @@ Decisions that shaped the solution, logged when they were made. Each decision ID
 - **Why:** templates would limit goals to what I wrote in advance; LLM-first makes progress and re-planning depend on a live call and loses consistency between calls. Validation cannot prove a plan is good, so every AI item stays visible, labelled and editable before it is accepted. Trade-off: the most code of the three.
 - **Agent's role:** the agent laid out the three approaches and recommended this one. Its first version dropped invalid items from a response; I pointed out that leaves an incomplete plan and asked for the normalize-or-reject split. I also ruled that the LLM may suggest that experience transfers but never changes a level. After a live answer with an empty "done when" passed validation, the agent proposed rejecting that too and I agreed.
 - **Commits:** `635aae2`, `22a2ba0`
-- **Looking back:**
+- **Looking back:** the most valuable decision. Whole-answer rejection caught real problems in live tests: a second question, and answers that spilled text into the wrong fields until the schema keys were sent in order. The extra code was worth it.
 
 ### D5. Progress is derived from the profile, with no "done" flag
 
@@ -72,7 +72,7 @@ Decisions that shaped the solution, logged when they were made. Each decision ID
 - **Why:** one source of truth, so conflicting states cannot exist, and goal changes, profile edits and plan edits all re-derive correctly for free. Trade-off: the path cannot tell "learned through this plan" from "already knew it".
 - **Agent's role:** the agent's spec had the done flag. I raised both inconsistencies and proposed deriving the state; the agent reworked the spec around it.
 - **Commits:** `635aae2`
-- **Looking back:**
+- **Looking back:** it survived every later change. Per-level milestones (D11) and goal changes needed nothing new: levels already reached simply still count. The known trade-off never mattered in practice.
 
 ### D6. SQLite through `database/sql` with a pure-Go driver
 
@@ -84,7 +84,7 @@ Decisions that shaped the solution, logged when they were made. Each decision ID
 - **Why:** the data is relational, and transactions matter here: accepting a draft must replace the active plan atomically, and a failed AI request must never leave a half-written plan. Pure Go means `go run .` works with no C toolchain. Trade-off: one dependency and more code than a JSON file.
 - **Agent's role:** the agent presented the four options with a recommendation and I chose. I had told it not to trade code quality for speed, which ruled out the JSON file.
 - **Commits:** `4e3b047`
-- **Looking back:**
+- **Looking back:** transactions paid off for accepting and discarding drafts. Two things I did not foresee: milestones ended up as a JSON column, not tables, and the default transaction mode failed under parallel writes, which only the audit found (D13).
 
 ### D7. Server-rendered HTML with `html/template`, no JavaScript framework
 
@@ -96,7 +96,7 @@ Decisions that shaped the solution, logged when they were made. Each decision ID
 - **Why:** everything stays in Go and in the standard library, and there is no doubt about the "one stack" rule. Every screen is a function of the database, so the unsaved draft is a row, not client state. Trade-off: full page reloads, and reordering uses up and down buttons instead of drag and drop.
 - **Agent's role:** the agent's architecture allowed a CLI or a web UI; I chose the web UI. It then recommended plain templates over htmx or a SPA and I agreed.
 - **Commits:** `b0198f1`, `c3af71f`
-- **Looking back:**
+- **Looking back:** it held through the full redesign (D12) with about 30 lines of JavaScript. The weak spot is notices passed in the query string, which I kept for simplicity.
 
 ### D8. Official Anthropic Go SDK, with failures split into temporary and permanent
 
@@ -108,7 +108,7 @@ Decisions that shaped the solution, logged when they were made. Each decision ID
 - **Why:** the SDK gives typed errors, timeouts and bounded retries I would otherwise re-implement. The classification lives in one function and is tested against a fake API server for each status. Trade-off: one more dependency, and a spend-limit 429 is treated as temporary although it is not.
 - **Agent's role:** I asked for transient and permanent failures to be told apart. The agent wrote the classifier, then found by running the app that the SDK reports missing credentials before any HTTP call, which its first version wrongly treated as temporary, and fixed it with a test. It skipped server-side refusal fallbacks, which need the SDK's beta endpoint. The first live calls then showed answers with an empty "done when" and its text spilled into another field. The agent traced it to the schema being sent with alphabetically sorted keys, fixed the field order and confirmed three clean live runs.
 - **Commits:** `22e8ee5`, `4dd8dff`, `c3af71f`
-- **Looking back:**
+- **Looking back:** the split behaved correctly in tests and in the demo. The timeouts were too tight at first: once answers grew (D11) one came back at 39 seconds against a 40-second limit, so I raised the limits and lowered the effort. One click can still cost up to four API calls.
 
 ### D9. Keep AI plans to the essentials through the prompt, not a "core or optional" flag
 
@@ -120,7 +120,7 @@ Decisions that shaped the solution, logged when they were made. Each decision ID
 - **Why:** the padding came from my own prompt: the range anchored the model at its top, and "name a new skill only when nothing matches" pushed it towards entries like JSON and Linux. A flag would add a concept to the data model and the UI to work around a prompt problem. The same goal now returns 7 skills, including Go testing, concurrency and HTTP services. Trade-off: no automated check that plans stay lean; it rests on the prompt and on review.
 - **Agent's role:** I raised the question. The agent traced the padding to three lines of its own prompt, recommended against the flag, and verified the change with live calls before and after.
 - **Commits:** `33f54ce`
-- **Looking back:**
+- **Looking back:** plans stayed lean: 7 and 10 skills for the two goals in the demo. It still rests on the prompt alone, with no automated check.
 
 ### D10. Ask one question when the goal is unclear, and always say how it was read
 
@@ -132,7 +132,7 @@ Decisions that shaped the solution, logged when they were made. Each decision ID
 - **Why:** a question costs three seconds and avoids a roadmap for the wrong job. A hard limit of one round keeps it a form, not a chat, and keeps the failure handling unchanged. Trade-off: whether a goal counts as unclear is the model's judgment, steered only by the prompt.
 - **Agent's role:** I reported the problem. The agent proposed the one-question design and the "Planned for" line, I approved it, and it verified live that the ambiguous goal is asked about and a clear one is not.
 - **Commits:** `8df45cc`
-- **Looking back:**
+- **Looking back:** it works: "Go backend developer or DevOps engineer" gets a question, a plain goal does not. The prompt needed an explicit note that similar-sounding roles are different destinations. It remains the model's judgment.
 
 ### D11. One milestone per level, each with an outcome and ways to learn
 
@@ -144,7 +144,7 @@ Decisions that shaped the solution, logged when they were made. Each decision ID
 - **Why:** levels already exist in the model, so milestones need no new concept and no "done" flag. Typed activities render as a consistent list. No links, because the model invents URLs. Trade-off: answers are about three times longer; I lowered the model's effort setting to keep a roadmap near 20 seconds, and the old plan tables are dropped on upgrade instead of migrated.
 - **Agent's role:** I listed the problems and asked for milestones, how-to-learn and no forced connections. The agent designed the per-level model and the validation, and flagged the response-time cost before building. I decided that manual steps keep completion criteria optional.
 - **Commits:** `8df45cc`
-- **Looking back:**
+- **Looking back:** the change that made roadmaps useful and not just lists. The price was answer time, 13 to 27 seconds, and dropping stored plans on upgrade, which is only acceptable because nothing was released yet.
 
 ### D12. Redesign the UI as a roadmap, designed in Pencil first
 
@@ -156,7 +156,7 @@ Decisions that shaped the solution, logged when they were made. Each decision ID
 - **Why:** agreeing on pictures was faster than iterating on code, and it settled product questions early: taxonomy labels hidden, milestones visible before accepting, a proper goal-reached screen. The single form fixes a review finding where edits were lost if Accept was pressed before Update. Trade-off: reordering uses up and down buttons, not drag and drop.
 - **Agent's role:** the agent drew the screens in Pencil from my brief and raised the open questions; I decided them. It then implemented the design and compared headless-browser screenshots of every state with it.
 - **Commits:** `8df45cc`
-- **Looking back:**
+- **Looking back:** designing first was faster than iterating in code. It still took one more round after I saw it running: the "Planned for" text needed its own block, and the roadmap moved to goal on the left, steps on the right.
 
 ### D13. Harden the local server after a security audit
 
@@ -168,7 +168,7 @@ Decisions that shaped the solution, logged when they were made. Each decision ID
 - **Why:** each fix is a few lines and has a test. A probe had shown 12 of 40 parallel writes failing with `SQLITE_BUSY`, and a foreign `Host` listing profiles. Login, rate limits and per-profile catalogs would be new features for a single-user local tool, so they stay documented limits. Trade-off: notices are still passed in the query string, so a crafted link can show its own text in a notice.
 - **Agent's role:** the agent audited and classified the findings, separating what it had confirmed with a probe from what was theoretical. I reviewed the list and approved the recommended subset.
 - **Commits:** `ffdecdb`
-- **Looking back:**
+- **Looking back:** I should have run the audit before recording the demo, not after. Tests would never have found the `Host` issue; it took a probe from outside.
 
 ## Anything else
 
