@@ -1,0 +1,37 @@
+{{define "title"}}{{.User.Name}} · Goal{{end}}
+{{define "content"}}
+<h1>Goal</h1>
+
+{{with .Failure}}
+<section class="alert" role="alert">
+  {{if .Retryable}}
+  <h2>The AI didn't respond</h2>
+  <p>The request was tried twice.{{if $.HasPlan}} Your current plan is unchanged.{{end}} You can try again, or build the plan yourself.</p>
+  {{else}}
+  <h2>AI suggestions are unavailable</h2>
+  <p>The AI service is not configured or rejected the request, so trying again won't help.{{if $.HasPlan}} Your current plan is unchanged.{{end}} You can still build the plan yourself.</p>
+  {{end}}
+</section>
+{{end}}
+
+<section class="panel">
+  {{if .HasPlan}}<p class="muted">Setting a new goal creates a draft. Your current plan stays as it is until you accept the draft.</p>{{end}}
+  <form method="post" action="/users/{{.User.ID}}/goal" data-busy>
+    <fieldset>
+      <legend>What are you working towards?</legend>
+      <label><input type="radio" name="kind" value="role" {{if or (eq .Goal.Kind "role") (not .Goal.Kind)}}checked{{end}}> A role</label>
+      <label><input type="radio" name="kind" value="project" {{if eq .Goal.Kind "project"}}checked{{end}}> A project</label>
+      <label><input type="radio" name="kind" value="stack" {{if eq .Goal.Kind "stack"}}checked{{end}}> A new stack</label>
+    </fieldset>
+    <label>Describe it
+      <textarea name="text" rows="3" required maxlength="2000" placeholder="Go backend developer building REST services">{{.Goal.Text}}</textarea>
+    </label>
+    <div class="actions">
+      {{if not (and .Failure (not .Failure.Retryable))}}
+      <button class="primary" name="action" value="suggest" data-busy-label="Asking the AI…">{{if .Failure}}Try again{{else}}Suggest a plan{{end}}</button>
+      {{end}}
+      <button name="action" value="manual">Build it myself</button>
+    </div>
+  </form>
+</section>
+{{end}}

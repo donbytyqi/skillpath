@@ -1,0 +1,58 @@
+{{define "title"}}{{.User.Name}} · Path{{end}}
+{{define "content"}}
+<h1>Learning path</h1>
+<p><span class="tag">{{.Plan.Goal.Kind}}</span> {{.Plan.Goal.Text}}</p>
+
+<section class="panel">
+  <h2>Progress</h2>
+  <p><strong>{{.Progress.Met}} of {{.Progress.Total}}</strong> requirements met</p>
+  <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{.ProgressPercent}}"><span style="width: {{.ProgressPercent}}%"></span></div>
+  <div class="actions">
+    <form method="post" action="/users/{{.User.ID}}/draft/edit"><button>Edit plan</button></form>
+    <a class="button" href="/users/{{.User.ID}}/goal">Change goal</a>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>Skill gap</h2>
+  <p class="muted">Filled bar: your level. Marker: the level this goal needs.</p>
+  <table class="gap">
+    <tbody>
+    {{range .Rows}}
+    <tr>
+      <th scope="row">{{.Skill.Name}}</th>
+      <td class="bar-cell">
+        <div class="bar {{if .Met}}met{{end}}"><span class="fill" style="width: {{.CurrentPercent}}%"></span><span class="target" style="left: {{.TargetPercent}}%"></span></div>
+      </td>
+      <td class="level">{{.Current}} / {{.Target}}</td>
+    </tr>
+    {{end}}
+    </tbody>
+  </table>
+</section>
+
+<section class="panel">
+  <h2>Steps</h2>
+  {{if eq .Progress.Met .Progress.Total}}
+  <p class="done">Every requirement for this goal is met.</p>
+  {{end}}
+  <ol class="steps">
+    {{range .Rows}}
+    <li class="step {{if .Met}}met{{end}} {{if .Next}}next{{end}}">
+      <div class="step-head">
+        <h3>{{.Skill.Name}} {{template "origin" .Skill}} {{if .Next}}<span class="badge next">Next</span>{{end}}{{if .Met}}<span class="badge met">Met</span>{{end}}</h3>
+        <span class="level">{{if .Met}}{{.Current}}{{else}}{{.Current}} → {{.Target}}{{end}}</span>
+      </div>
+      {{if not .Met}}
+      {{with .Reason}}<p>{{.}}</p>{{end}}
+      {{with .TransferNote}}<p class="note">May help: {{.}}</p>{{end}}
+      {{with .DoneWhen}}<p><strong>Done when:</strong> {{.}}</p>{{end}}
+      <form method="post" action="/users/{{$.User.ID}}/path/{{.Skill.ID}}/reach">
+        <button {{if .Next}}class="primary"{{end}}>Mark as reached ({{.Target}})</button>
+      </form>
+      {{end}}
+    </li>
+    {{end}}
+  </ol>
+</section>
+{{end}}

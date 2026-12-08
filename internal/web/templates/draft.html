@@ -1,0 +1,77 @@
+{{define "title"}}{{.User.Name}} · Review plan{{end}}
+{{define "content"}}
+<h1>Review plan</h1>
+<p><span class="tag">{{.Plan.Goal.Kind}}</span> {{.Plan.Goal.Text}}</p>
+
+<section class="panel summary">
+  <p>
+    <strong>{{.Progress.Total}}</strong> skills required ·
+    <strong>{{.Progress.Met}}</strong> already met ·
+    <strong>{{.AISuggested}}</strong> AI suggestions outside the taxonomy
+    {{if eq .Plan.Source "ai"}}<span class="badge ai">Drafted by AI</span>{{else}}<span class="badge user">Built by you</span>{{end}}
+  </p>
+  <p class="muted">This is a draft. Nothing changes until you accept it.</p>
+  <div class="actions">
+    <form method="post" action="/users/{{.User.ID}}/draft/accept"><button class="primary">Accept plan</button></form>
+    <form method="post" action="/users/{{.User.ID}}/draft/discard"><button>Discard</button></form>
+  </div>
+</section>
+
+{{if .ReplacesPlan}}
+<section class="panel">
+  <h2>Compared with your current plan</h2>
+  <table>
+    <thead><tr><th>Skill</th><th>Change</th><th>Target</th></tr></thead>
+    <tbody>
+    {{range .Changes}}
+    <tr class="change-{{.Kind}}">
+      <td>{{.Skill.Name}}</td>
+      <td>{{if eq .Kind "kept"}}Kept{{else if eq .Kind "retargeted"}}Target changed{{else if eq .Kind "added"}}New{{else}}Dropped{{end}}</td>
+      <td>{{if eq .Kind "retargeted"}}{{.OldTarget}} → {{.NewTarget}}{{else if eq .Kind "dropped"}}<s>{{.OldTarget}}</s>{{else}}{{.NewTarget}}{{end}}</td>
+    </tr>
+    {{end}}
+    </tbody>
+  </table>
+</section>
+{{end}}
+
+<section class="panel">
+  <h2>Skills in this plan</h2>
+  {{if .Rows}}
+  <ol class="steps">
+    {{range .Rows}}
+    <li class="step {{if .Met}}met{{end}}">
+      <div class="step-head">
+        <h3>{{.Skill.Name}} {{template "origin" .Skill}}</h3>
+        <span class="level">{{if .Met}}Already met at {{.Current}}{{else}}{{.Current}} → {{.Target}}{{end}}</span>
+      </div>
+      {{with .Reason}}<p>{{.}}</p>{{end}}
+      {{with .TransferNote}}<p class="note">May help: {{.}} <span class="muted">(your levels were not changed)</span></p>{{end}}
+      <form method="post" action="/users/{{$.User.ID}}/draft/skills/{{.Skill.ID}}" class="inline">
+        <label>Target {{template "levels" (levelPick "target" .Target)}}</label>
+        <label class="grow">Done when <input name="done_when" value="{{.DoneWhen}}" maxlength="2000" placeholder="How you will know you got there"></label>
+        <button>Update</button>
+      </form>
+      <div class="actions">
+        <form method="post" action="/users/{{$.User.ID}}/draft/skills/{{.Skill.ID}}/move">
+          <button name="direction" value="up" {{if .First}}disabled{{end}} aria-label="Move {{.Skill.Name}} up">↑</button>
+          <button name="direction" value="down" {{if .Last}}disabled{{end}} aria-label="Move {{.Skill.Name}} down">↓</button>
+        </form>
+        <form method="post" action="/users/{{$.User.ID}}/draft/skills/{{.Skill.ID}}/remove"><button class="quiet">Remove</button></form>
+      </div>
+    </li>
+    {{end}}
+  </ol>
+  {{else}}
+  <p class="muted">No skills yet. Add the ones this goal needs, in the order you want to learn them.</p>
+  {{end}}
+
+  <h3>Add a skill</h3>
+  <form method="post" action="/users/{{.User.ID}}/draft/skills" class="inline">
+    <label>Skill <input name="name" list="catalog" required maxlength="80" placeholder="Search or type a new one"></label>
+    <label>Target {{template "levels" (levelPick "target" 2)}}</label>
+    <button>Add skill</button>
+  </form>
+  {{template "catalog" .Catalog}}
+</section>
+{{end}}

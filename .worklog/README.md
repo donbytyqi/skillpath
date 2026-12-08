@@ -83,6 +83,18 @@ Decisions that shaped the solution, logged when they were made. Each decision ID
 - **Choice:** SQLite with the pure-Go driver, hand-written SQL, schema embedded in the binary.
 - **Why:** the data is relational, and transactions matter here: accepting a draft must replace the active plan atomically, and a failed AI request must never leave a half-written plan. Pure Go means `go run .` works with no C toolchain. Trade-off: one dependency and more code than a JSON file.
 - **Agent's role:** the agent presented the four options with a recommendation and I chose. I had told it not to trade code quality for speed, which ruled out the JSON file.
+- **Commits:** `4e3b047`
+- **Looking back:**
+
+### D7. Server-rendered HTML with `html/template`, no JavaScript framework
+
+- **When:** day 5
+- **Area:** interface
+- **Context:** any interface is allowed. I wanted a web UI because gaps, paths and progress are easier to follow visually and on video, but the entry is scored on idiomatic Go and must be built in one assigned stack.
+- **Options considered:** a CLI; Go templates with plain forms; Go templates plus htmx; a JSON API with a React or Vue front end.
+- **Choice:** Go templates and plain forms embedded in the binary, post-redirect-get, a CSS gap chart, and a dozen lines of plain JavaScript for the "asking the AI" state.
+- **Why:** everything stays in Go and in the standard library, and there is no doubt about the "one stack" rule. Every screen is a function of the database, so the unsaved draft is a row, not client state. Trade-off: full page reloads, and reordering uses up and down buttons instead of drag and drop.
+- **Agent's role:** the agent recommended a CLI-or-web choice be mine; I chose web. It then proposed templates over htmx or a SPA and I agreed. Handlers return errors to one adapter that maps them to status codes.
 - **Commits:**
 - **Looking back:**
 

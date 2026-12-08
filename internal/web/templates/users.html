@@ -1,0 +1,21 @@
+{{define "title"}}Profiles · Skillpath{{end}}
+{{define "content"}}
+<h1>Profiles</h1>
+{{if .Users}}
+<ul class="cards">
+  {{range .Users}}
+  <li><a href="/users/{{.ID}}">{{.Name}}</a></li>
+  {{end}}
+</ul>
+{{else}}
+<p class="muted">No profiles yet. Create one to start.</p>
+{{end}}
+
+<section class="panel">
+  <h2>New profile</h2>
+  <form method="post" action="/users" class="inline">
+    <label>Name <input name="name" required maxlength="80" autofocus></label>
+    <button class="primary">Create profile</button>
+  </form>
+</section>
+{{end}}

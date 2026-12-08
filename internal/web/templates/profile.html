@@ -1,0 +1,63 @@
+{{define "title"}}{{.User.Name}} · Profile{{end}}
+{{define "content"}}
+<h1>Skill profile</h1>
+
+<section class="panel">
+  <h2>Goal</h2>
+  {{if .Goal.Text}}
+  <p><span class="tag">{{.Goal.Kind}}</span> {{.Goal.Text}}</p>
+  <p><a href="/users/{{.User.ID}}/path">Open path</a> · <a href="/users/{{.User.ID}}/goal">Change goal</a></p>
+  {{else}}
+  <p class="muted">No goal yet.</p>
+  <p><a class="button primary" href="/users/{{.User.ID}}/goal">Set a goal</a></p>
+  {{end}}
+</section>
+
+<section class="panel">
+  <h2>Background</h2>
+  <form method="post" action="/users/{{.User.ID}}/background">
+    <textarea name="background" rows="3" maxlength="2000" placeholder="Roles, years, the kind of work you have done">{{.User.Background}}</textarea>
+    <button>Save background</button>
+  </form>
+</section>
+
+<section class="panel">
+  <h2>Skills</h2>
+  {{if .Profile}}
+  <table>
+    <thead><tr><th>Skill</th><th>Level</th><th>Years</th><th></th></tr></thead>
+    <tbody>
+    {{range .Profile}}
+    <tr>
+      <td>{{.Skill.Name}} {{template "origin" .Skill}}</td>
+      <td colspan="2">
+        <form method="post" action="/users/{{$.User.ID}}/skills" class="inline">
+          <input type="hidden" name="skill_id" value="{{.Skill.ID}}">
+          {{template "levels" (levelPick "level" .Level)}}
+          <input type="number" name="years" min="0" max="80" step="0.5" value="{{if .Years}}{{.Years}}{{end}}" placeholder="years" aria-label="Years of experience">
+          <button>Save</button>
+        </form>
+      </td>
+      <td>
+        <form method="post" action="/users/{{$.User.ID}}/skills/{{.Skill.ID}}/remove">
+          <button class="quiet">Remove</button>
+        </form>
+      </td>
+    </tr>
+    {{end}}
+    </tbody>
+  </table>
+  {{else}}
+  <p class="muted">No skills yet.</p>
+  {{end}}
+
+  <h3>Add a skill</h3>
+  <form method="post" action="/users/{{.User.ID}}/skills" class="inline">
+    <label>Skill <input name="name" list="catalog" required maxlength="80" placeholder="Search or type a new one"></label>
+    <label>Level {{template "levels" (levelPick "level" 2)}}</label>
+    <label>Years <input type="number" name="years" min="0" max="80" step="0.5"></label>
+    <button class="primary">Add skill</button>
+  </form>
+  {{template "catalog" .Catalog}}
+</section>
+{{end}}

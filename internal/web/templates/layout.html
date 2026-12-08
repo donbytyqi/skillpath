@@ -1,0 +1,37 @@
+{{define "layout"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{block "title" .}}Skillpath{{end}}</title>
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/">Skillpath</a>
+  {{with .User}}
+  <nav>
+    <span class="who">{{.Name}}</span>
+    <a href="/users/{{.ID}}">Profile</a>
+    <a href="/users/{{.ID}}/goal">Goal</a>
+    <a href="/users/{{.ID}}/path">Path</a>
+  </nav>
+  {{end}}
+</header>
+<main>
+  {{with .Notice}}<p class="notice" role="status">{{.}}</p>{{end}}
+  {{template "content" .}}
+</main>
+</body>
+</html>{{end}}
+
+{{define "origin"}}<span class="badge origin-{{.Origin}}">{{originLabel .Origin}}</span>{{end}}
+
+{{define "levels"}}<select name="{{.Name}}" aria-label="Level">
+{{range .Options}}<option value="{{printf "%d" .Level}}" {{if .Selected}}selected{{end}}>{{.Level}}</option>{{end}}
+</select>{{end}}
+
+{{define "catalog"}}<datalist id="catalog">
+{{range .}}<option value="{{.Name}}">{{end}}
+</datalist>{{end}}
