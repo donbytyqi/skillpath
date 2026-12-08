@@ -34,6 +34,10 @@ go run .
 
 Run the tests with `go test ./...`. They need no network and no key.
 
+To start over, stop the server and delete `skillpath.db`.
+
+The demo video follows [DEMO.md](DEMO.md).
+
 ## What it does
 
 | Capability | In the app |
@@ -102,6 +106,8 @@ internal/web         handlers, templates and static files
 design/skillpath.pen the UI design (Pencil), drawn before the templates were written
 .worklog/README.md   decision log
 CLAUDE.md            instructions for the coding agent
+session-logs/        the coding agent's session transcripts, with paths, emails and account details removed
+DEMO.md              what the demo video shows
 ```
 
 ## Limits
