@@ -1,80 +1,30 @@
 # Work log
 
-Record the decisions that shaped your solution, and why you made them. Pick real choices you had to weigh, not every small step. Judges and reviewers read this alongside your code, demo and agent files.
-
-Keep it short: a few lines per field is enough. Don't put your name or other personal details in this file.
-
-## Linking decisions to your git history
-
-Every decision must be traceable in your commits. Follow these three rules:
-
-1. **Give each decision an ID**: `D1`, `D2`, `D3`, and so on, in the order you make them.
-2. **Log it when you make it.** Add the entry to this file in the same commit as the first code that carries the decision out, or in an earlier commit. Don't write the log at the end.
-3. **Tag every commit that carries the decision out** with a trailer on the last line of the commit message:
-
-   ```
-   Add retry wrapper for outbound HTTP calls
-
-   Decision: D4
-   ```
-
-   A commit that carries out more than one decision gets one trailer line per decision.
-
-Don't squash, rebase or force-push your history, because that removes the link between this log and your code.
-
-Check your links before you submit:
-
-```
-git log --grep="Decision: D4" --oneline
-git log --oneline -- .worklog/README.md
-```
-
-The first command should list the commits for that decision. The second should show this file growing over the five days, not appearing in one commit at the end.
+Decisions that shaped the solution, logged when they were made. Each decision ID appears as a `Decision: Dn` trailer on the commits that carry it out.
 
 ## About your build
 
 | | |
 |---|---|
-| Stack you built in | |
-| Interface (API, CLI, UI, other) | |
-| Coding agent(s) and model(s) | |
-| LLM used in the agent feature | |
-| Extensions built, if any | |
+| Stack you built in | Go (medium tier, home stack Swift) |
+| Interface (API, CLI, UI, other) | Web UI, server-rendered |
+| Coding agent(s) and model(s) | Claude Code, Claude Fable 5.2 |
+| LLM used in the agent feature | Claude (Anthropic API) |
+| Extensions built, if any | None |
 
 ## Decisions
 
-Copy the block below once per decision.
+### D1. Build in Go
 
-### D1. Title of the decision
-
-- **When:** day 1, 2, 3, 4 or 5
-- **Area:** for example architecture, data, testing, tooling, interface, agent setup
-- **Context:** what problem or question you faced
-- **Options considered:** the alternatives you weighed, at least two
-- **Choice:** what you went with
-- **Why:** the reasons, including trade-offs you accepted
-- **Agent's role:** what you asked your coding agent to do here, and where you steered, corrected or overruled it
-- **Commits:** short hashes of the commits tagged `Decision: D1`, filled in as you go
-- **Looking back:** would you decide the same way? What would you change with more time?
-
----
-
-### Example
-
-*Delete this example before you submit.*
-
-### D1. Use one shared formatter config instead of editor defaults
-
-- **When:** day 1
+- **When:** day 5
 - **Area:** tooling
-- **Context:** files written by the agent and by me were formatted differently, which made diffs noisy.
-- **Options considered:** rely on editor defaults; add a formatter with a config file in the repo.
-- **Choice:** a formatter with a config file, run before every commit.
-- **Why:** clean diffs make the agent's changes easier to review. Trade-off: one extra setup step.
-- **Agent's role:** I asked the agent to add the config and reformat the repo, then checked that only whitespace changed.
-- **Commits:** `a1b2c3d`, `e4f5a6b`
-- **Looking back:** same choice. I'd set it up before the first commit next time.
+- **Context:** the medium tier for a Swift home stack offers Go, TypeScript (Node.js) and Python. I had to pick one with less than a day left.
+- **Options considered:** Go; Python (fastest to write, best LLM SDKs); TypeScript (toolchain already installed, closest to Swift).
+- **Choice:** Go.
+- **Why:** idiomatic style is largely checkable with `gofmt` and `go vet`, the standard library covers HTTP, templates, JSON and embedding, and explicit errors with `context` timeouts suit the scored LLM failure path. It is also the most different from Swift, which is the point of the challenge. Trade-off: more verbose than Python, no sum types, and the toolchain had to be installed first.
+- **Agent's role:** I asked the agent to check my machine and compare the three stacks for this project. It recommended Go; I had been leaning that way and agreed. I approved installing only the toolchain and `gopls`.
+- **Commits:**
+- **Looking back:**
 
 ## Anything else
 
-Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.
